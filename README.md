@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo/pensieve-logo.png" width="220" alt="PENSIEVE" />
+  <img src="assets/logo/pensieve-logo.png" width="380" alt="PENSIEVE" />
 </p>
 
 # PENSIEVE
