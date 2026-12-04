@@ -1,0 +1,19 @@
+name: PTES Infrastructure
+slug: infra/ptes-infra
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - infra
+  - black
+  - gray
+source: http://www.pentest-standard.org/index.php/Main_Page
+license: CC-BY (methodology); structure adapted for PENSIEVE
+tools:
+  - nmap|A|builtin|nmap
+  - nuclei|A|builtin|nuclei
+  - dig|A|builtin|dig
+  - curl|A|builtin|curl
+  - smbclient|A|apt|smbclient
+  - snmpwalk|A|apt|snmp
+checklist: checklist.md
+notes: Infrastructure lane (PTES-structured). Raw-socket scans are lane-B (ADR-013) unless the toolbox network allows; declare in the plan.

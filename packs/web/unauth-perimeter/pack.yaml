@@ -1,0 +1,18 @@
+name: Unauth Perimeter First-Pass (web)
+slug: web/unauth-perimeter
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - web
+  - gray
+  - black
+  - white
+source: internal (distilled operational record — the first-pass sweep as practiced)
+license: Internal PENSIEVE methodology content
+tools:
+  - curl|A|builtin|curl
+  - openssl|A|builtin|openssl
+  - jq|A|builtin|jq
+  - nmap|A|builtin|nmap
+checklist: checklist.md
+notes: The deterministic ~10-request unauthenticated sweep that starts every web assessment. Run per item via /pensieve-quick --item <ID> <in-scope-target>. Body-over-status is the pack-wide rule — status codes lie; fetch and inspect the body. All traffic through the engagement proxy.

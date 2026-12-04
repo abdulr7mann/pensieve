@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<PENSIEVE_HOME>/runtimes/hermes/hooks/scope-guard.py"
+          }
+        ]
+      }
+    ]
+  },
+  "_comment": "Merge into .claude/settings.json (project or profile). scope-guard.py is runtime-agnostic (Hermes + Claude Code share the exit-2 protocol, spike 001). Point PENSIEVE_SDK at the pensieve-sdk bin if it is not on PATH."
+}

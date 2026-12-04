@@ -1,0 +1,11 @@
+{
+  "name": "pensieve-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PENSIEVE deterministic bridge: scope, state, evidence, findings, CVSS",
+  "license": "AGPL-3.0-only",
+  "bin": { "pensieve-sdk": "bin/pensieve-sdk.cjs" },
+  "scripts": {
+    "test": "node --test '../../tests/pensieve-sdk/**/*.test.cjs'"
+  }
+}

@@ -1,0 +1,14 @@
+name: White-box Code Audit Core
+slug: whitebox/code-audit-core
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - white
+  - gray
+source: "PENSIEVE ADR-012 (sources: gadievron/raptor, anthropics/claude-code-security-review, GSD gsd-security-auditor — see agents/README.md)"
+license: internal
+tools:
+  - semgrep|A|pip|semgrep
+  - joern|B|host-manual|host-bound CPG setup — user installs; see joern-cpg skill
+checklist: checklist.md
+notes: Static-analysis lane. Deterministic scanners produce candidates; pensieve-code-auditor reasons; verdicts enter the SAME register+gate (validated via dynamic replay when a target runs, else validated-static by independent re-review).

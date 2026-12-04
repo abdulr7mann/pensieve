@@ -1,0 +1,75 @@
+# PENSIEVE toolbox image (M0)
+# Base decision from spike 002d: pentest-toolbox:full carries the full web/API
+# toolset (nuclei, ffuf, httpx, sqlmap, git, dig). pentest-toolbox:latest was
+# rejected (missing most of those).
+# Pin note: this base is a LOCAL image (no registry digest). If it is ever
+# pushed, replace the FROM with repo@sha256 pinning. Local image ID at build
+# time: sha256:71c47ddfffde8b983643b2f5fa3f0ebd9b9e63b850ddc65d306835163e4969fe
+FROM pentest-toolbox:full
+
+# M0 toolset contract: fail the BUILD if any required tool is missing
+# (image drift must break loudly, not during an engagement).
+# 36-02 / TD-08: katana, arjun, gau, unzip, zip join the contract (git, dig
+# and jq were already REQUIRED) — the release-test toolset gap. The pinned
+# installs below were proven by the live incremental rebuild (2026-12-03,
+# image pensieve-toolbox:local from pensieve-toolbox:2026-09-15-drifted; the
+# contract base pentest-toolbox:full was no longer on the host — when it is
+# available again a fresh build from THIS file must satisfy the same gate).
+ARG KATANA_VERSION=1.9.0
+ARG KATANA_SHA256=143281b738bfc745469447930529c085ac84122cf5c94ed25ed54542f1a8f59f
+ARG FFUF_VERSION=2.3.0
+ARG FFUF_SHA256=b2a3c725fcb9da175159682f54d6e9149f2905b00d84d155e7efc5d599975ceb
+ARG GAU_VERSION=2.2.4
+ARG GAU_SHA256=10e2e248c37cafb0be3f6d2931125296b95cd4186066d596d47fa417237529a9
+RUN set -eux; cd /tmp \
+ && apt-get update && apt-get install -y --no-install-recommends unzip zip python3-pip \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -sSLo katana.zip "https://github.com/projectdiscovery/katana/releases/download/v${KATANA_VERSION}/katana_${KATANA_VERSION}_linux_amd64.zip" \
+ && curl -sSLo ffuf.tgz   "https://github.com/ffuf/ffuf/releases/download/v${FFUF_VERSION}/ffuf_${FFUF_VERSION}_linux_amd64.tar.gz" \
+ && curl -sSLo gau.tgz    "https://github.com/lc/gau/releases/download/v${GAU_VERSION}/gau_${GAU_VERSION}_linux_amd64.tar.gz" \
+ && echo "${KATANA_SHA256}  katana.zip" | sha256sum -c - \
+ && echo "${FFUF_SHA256}  ffuf.tgz" | sha256sum -c - \
+ && echo "${GAU_SHA256}  gau.tgz" | sha256sum -c - \
+ && unzip -o -j katana.zip katana -d /usr/local/bin/ \
+ && tar xzf ffuf.tgz -C /usr/local/bin/ ffuf \
+ && tar xzf gau.tgz -C /usr/local/bin/ gau \
+ && rm -f katana.zip ffuf.tgz gau.tgz \
+ && python3 -m pip install --no-cache-dir arjun sqlmap \
+ || python3 -m pip install --no-cache-dir --break-system-packages arjun sqlmap
+RUN for t in curl nmap nuclei ffuf httpx sqlmap python3 git dig jq katana arjun gau unzip zip; do \
+      command -v "$t" >/dev/null 2>&1 || { echo "MISSING REQUIRED TOOL: $t"; exit 1; }; \
+    done
+
+# httpx FLAVOR fix (live M2 finding): the base image's /usr/local/bin/httpx
+# is the PYTHON httpx CLI (a 152-byte pip shim) — packs' httpx lane
+# (-tech-detect etc.) silently degraded. Replace with pinned
+# projectdiscovery httpx, zip checksum-verified per digest-pin convention.
+ARG PD_HTTPX_VERSION=1.12.0
+ARG PD_HTTPX_SHA256=9d8439e8b6c9aa7d1e2314817a392e00d5178da3af5652f7475f88868f418f76
+RUN set -eux; \
+    curl -sSL -o /tmp/httpx.zip \
+      "https://github.com/projectdiscovery/httpx/releases/download/v${PD_HTTPX_VERSION}/httpx_${PD_HTTPX_VERSION}_linux_amd64.zip"; \
+    echo "${PD_HTTPX_SHA256}  /tmp/httpx.zip" | sha256sum -c -; \
+    cd /tmp && unzip -o httpx.zip httpx; \
+    install -m 0755 /tmp/httpx /usr/local/bin/httpx; \
+    rm -f /tmp/httpx.zip /tmp/httpx; \
+    httpx -version 2>&1 | grep -q "Current Version: v" \
+      || { echo "httpx is NOT the projectdiscovery build"; exit 1; }
+
+# M2 hardening (ADR-015): unprivileged runtime user. The compose template runs
+# the container as uid 1000; give that uid a passwd entry and a writable home
+# (sqlmap/nuclei scratch). Runtime stays non-root; ADR-014 provisioning windows
+# exec as -u 0 explicitly.
+RUN id -u pensieve >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash pensieve
+
+# Update cadence (ADR-015): rebuild this image monthly AND at engagement start
+# when the base changed — tools version-pin at build time (see apt/pip logs);
+# `docker build --pull` refreshes the base. Image drift must break loudly
+# (the contract above), never silently mid-engagement.
+
+# Knowledge bases land here (cloned by installers/update tooling, never baked):
+#   /kb/wstg  /kb/owasp-cheat-sheets  /kb/payloads  /kb/secLists
+RUN mkdir -p /kb
+
+WORKDIR /work
+ENTRYPOINT ["sleep", "infinity"]

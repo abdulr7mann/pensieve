@@ -1,0 +1,21 @@
+# PENSIEVE egress proxy — reference config (spike-002 validated).
+# Generated per-engagement by `pensieve-sdk env.render` (Safe_ports from SCOPE.md).
+# Lessons baked in: no stdio access_log (fatal under dropped privileges),
+# default-deny allowlist, CONNECT restricted to SSL ports.
+http_port 3128
+
+acl allowed_sites dstdomain "/etc/squid/allowlist.txt"
+
+acl Safe_ports port 80
+acl Safe_ports port 443
+# additional Safe_ports lines are generated from SCOPE.md asset ports
+acl SSL_ports port 443
+acl CONNECT method CONNECT
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+http_access allow allowed_sites
+http_access deny all
+
+cache deny all
+visible_hostname pensieve-egress

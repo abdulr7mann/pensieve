@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Diagrams — PENSIEVE Product Handbook</title>
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header class="top">
+  <div class="brand"><span class="logo">&#9673;</span><b>PENSIEVE</b><span class="tag">product handbook</span></div>
+  <nav class="docs"><a href="index.html">&#9673; Overview</a>
+<a href="01-PRD.html">01 · Product Requirements</a>
+<a href="02-HLD.html">02 · High-Level Design</a>
+<a href="03-LLD.html">03 · Low-Level Design</a>
+<a href="04-IMPLEMENTATION-GAP-ANALYSIS.html">04 · Implementation vs Intent</a>
+<a href="05-ARCHITECTURE-DIAGRAMS.html" class="on">05 · Architecture Diagrams</a>
+<a href="06-RECOMMENDATIONS-AND-ROADMAP.html">06 · Recommendations &amp; Roadmap</a></nav>
+  <div class="searchbox"><input id="q" type="search" placeholder="Search this document&#8230;" autocomplete="off"><span id="qcount" class="qcount"></span></div>
+  <button id="tocbtn" class="tocbtn" aria-label="Contents">&#9776;</button>
+</header>
+<div class="layout">
+  <aside class="toc" id="toc"><div class="toctitle">Contents</div><ul><li class="l1"><a href="#pensieve-architecture-diagrams">PENSIEVE — Architecture Diagrams</a></li><li class="l2"><a href="#1-system-context-what-talks-to-what">1. System context — what talks to what</a></li><li class="l2"><a href="#2-layered-architecture-the-gsd-lineage-stack">2. Layered architecture (the GSD-lineage stack)</a></li><li class="l2"><a href="#3-engagement-lifecycle-state-machine-the-gate-spine">3. Engagement lifecycle state machine (the gate spine)</a></li><li class="l2"><a href="#4-the-testing-data-path-evidence-discipline">4. The testing data path (evidence discipline)</a></li><li class="l2"><a href="#5-client-checklist-flow-the-v013-tracker-lane">5. Client-checklist flow (the v0.13 tracker lane)</a></li><li class="l2"><a href="#6-containment-data-flow-two-lane-egress">6. Containment data flow (two-lane egress)</a></li><li class="l2"><a href="#7-swarm-wave-v011-isolation">7. Swarm wave (v0.11 isolation)</a></li><li class="l2"><a href="#8-retest-fingerprint-gate-v013">8. Retest fingerprint gate (v0.13)</a></li><li class="l2"><a href="#9-vault-otp-economy-secrets-hygiene">9. Vault + OTP economy (secrets hygiene)</a></li><li class="l2"><a href="#10-deployment-view">10. Deployment view</a></li><li class="l2"><a href="#11-module-dependency-sketch-sdk-internals-simplified">11. Module dependency sketch (SDK internals, simplified)</a></li></ul></aside>
+  <main id="main">
+    <section class="hero"><div class="heronum">05</div>
+      <h1>Architecture Diagrams</h1><p class="sub">Eleven interactive diagrams: system context, lifecycle, evidence discipline, containment, swarm, retest, vault.</p>
+      <div class="learn"><b>You will understand</b><ul><li>Every diagram rendered live (zoom with the expand button)</li><li>The testing data path step by step</li><li>The client-checklist lane, containment lanes, swarm waves</li><li>Deployment and internal module dependency views</li></ul></div>
+      <div class="meta">Generated from <code>docs/product/ARCHITECTURE_DIAGRAMS.md</code> — the source of truth. Status: 2026-11-19, after v0.13 close.</div>
+    </section>
+    <section id="content"><h1 id="pensieve-architecture-diagrams">PENSIEVE — Architecture Diagrams</h1>
+<p><strong>Status:</strong> 2026-11-19 · Mermaid sources (render in any Mermaid-capable viewer: GitHub, GitLab, VS Code plugin, mermaid.live) <strong>Companion:</strong> HLD.md §6 describes these flows in prose; LLD.md §15–16 has the algorithm specs.</p>
+<h2 id="1-system-context-what-talks-to-what">1. System context — what talks to what</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart LR
+    subgraph HOST["Operator host"]
+        USER(("Operator"))
+        subgraph RUNTIME["AI runtime (Hermes / Claude Code)"]
+            ORCH["Orchestrator session\n(pensieve skill + 15 commands)"]
+            AGENT["Isolated agents\nreconner·mapper·planner\ntester·validator·reporter"]
+        end
+        SDK["pensieve-sdk CLI\n24 modules · ~70 verbs\nzero-dep Node"]
+        subgraph DOCKER["Per-engagement docker stack"]
+            NET["pensieve-net\n(no default route)"]
+            TOOLBOX["pensieve-toolbox\nKali-class tools\nunprivileged"]
+            SQUID["squid egress proxy\nscope-derived allowlist\ntwo lanes + windows"]
+        end
+        ENG["Engagement directory\nSTATE·SCOPE·findings·evidence\nclientlist·vault·report"]
+        TARGET(["In-scope target"])
+    end
+    USER --&gt;|"/pensieve-*"| ORCH
+    ORCH --&gt;|"workflows + spawn"| AGENT
+    ORCH --&gt;|"deterministic verbs"| SDK
+    AGENT --&gt;|"briefs + receipts"| SDK
+    SDK --&gt;|"env.up / windows"| NET
+    TOOLBOX --&gt;|"ALL test traffic"| SQUID
+    SQUID --&gt;|"in-scope only"| TARGET
+    SDK --&gt;|"read/write file state"| ENG
+    AGENT --&gt;|"raw captures -&gt; scratch"| ENG</div></figure>
+<h2 id="2-layered-architecture-the-gsd-lineage-stack">2. Layered architecture (the GSD-lineage stack)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TB
+    C["COMMAND LAYER — commands/*.md (15)\nthin wrappers: frontmatter + args"]
+    W["WORKFLOW LAYER — workflows/*.md (14)\nsteps · gates · sdk calls · spawns"]
+    A["AGENT LAYER — agents/*.md (10)\ntyped contracts, fresh contexts,\nneutral → runtime translation"]
+    S["CLI BRIDGE — pensieve-sdk (Node, zero-dep)\nstate·scope·evidence·findings·report\nclientlist·vault·graph·checklist"]
+    H["HOST-LANE TOOLS — tools/*.py (probe-and-instruct)\ntermshot·annotate_term·otp_watch"]
+    F["FILE STATE — engagement dir (git-sealed)\n+ .env vault (0600)"]
+    C --&gt; W --&gt; A
+    W --&gt; S
+    A --&gt; S
+    S --&gt; F
+    S -.-&gt;|"child_process + probes"| H
+    E["ENFORCEMENT — cross-cutting\nnetwork: squid default-deny · runtime: scope-guard + injection-scan · gates: status ladder"]
+    E -.- C
+    E -.- A
+    E -.- S</div></figure>
+<h2 id="3-engagement-lifecycle-state-machine-the-gate-spine">3. Engagement lifecycle state machine (the gate spine)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TD
+    S0([start]) --&gt; S1[initialized]
+    S1 --&gt;|"scope interview (/pensieve-new-engagement)"| S2[scoped]
+    S2 --&gt;|"GATE: human approval recorded on SCOPE.md"| S3[recon]
+    S3 --&gt;|"GATE: box prerequisites — white: source, gray+: creds or waiver&lt;br/&gt;SELF-CHECK: target traffic transited the proxy"| S4[mapped]
+    S4 --&gt;|"planner emits per-item plans&lt;br/&gt;GATE: ROE-checker + auto-cite (unknown ids refuse)"| S5[planned]
+    S5 --&gt;|"GATE: every plan human-approved"| S6[testing]
+    S6 --&gt;|"isolated workers; drafts only&lt;br/&gt;independent validator replay&lt;br/&gt;(controls: TLS markers / body-quote)"| S7[validated]
+    S7 --&gt;|"findings.gate clean"| S8[reporting]
+    S8 --&gt;|"GATE: report.verify (no TODOs, no drift)&lt;br/&gt;+ human approval on REPORT.md"| S9[delivered]
+    S9 --&gt;|"fingerprint diff FIRST —&lt;br/&gt;drift means redo"| S10[retesting]
+    S10 --&gt;|"outcomes: fixed / retained&lt;br/&gt;worse = NEW finding"| S11[closed]
+    S9 --&gt;|"no-retest lane&lt;br/&gt;(chain intact, stack down)"| S11</div></figure>
+<h2 id="4-the-testing-data-path-evidence-discipline">4. The testing data path (evidence discipline)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">sequenceDiagram
+    autonumber
+    participant P as Planner
+    participant O as Orchestrator
+    participant WK as Isolated tester worker
+    participant TB as Toolbox (via squid)
+    participant T as Target
+    participant L as Evidence ledger
+    participant V as Independent validator
+    participant R as Report compiler
+    P-&gt;&gt;O: per-item plan (cites checklist/clientlist ids)
+    Note over O: GATE: auto-cite — unknown id refuses&lt;br/&gt;GATE: human approves plan
+    O-&gt;&gt;WK: spawn (contract + injected runbooks)
+    WK-&gt;&gt;TB: run commands (in-scope only)
+    TB-&gt;&gt;T: probe via squid allowlist
+    T--&gt;&gt;TB: response (body recorded, not just status)
+    WK-&gt;&gt;L: raw capture (per-worker scratch)
+    O-&gt;&gt;L: SERIAL merge → hash chain verify
+    WK-&gt;&gt;O: DRAFT finding (CWE + CVSS vector)
+    Note over O: severity computed by SDK, never the model
+    V-&gt;&gt;T: independent replay from writeup alone
+    Note over V: CWE-class controls enforced at&lt;br/&gt;draft→validated (markers / body-quote)
+    V-&gt;&gt;O: validated | rejected (+rationale)
+    R-&gt;&gt;R: assemble skeleton (register, evidence,&lt;br/&gt;attack path, figures+captions)
+    Note over R: GATE: no unresolved drafts, no TODOs,&lt;br/&gt;no register divergence
+    O-&gt;&gt;R: human approval frontmatter
+    R--&gt;&gt;O: REPORT.md (+ PDF / deliverable folder)</div></figure>
+<h2 id="5-client-checklist-flow-the-v013-tracker-lane">5. Client-checklist flow (the v0.13 tracker lane)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TD
+    XL["Client workbook (.xlsx/.csv)\nMAY contain duplicate row numbers"] --&gt;|"clientlist.import\n(pristine byte-copy kept)"| SNAP["Snapshot JSON\nrows: CR-sheet-pos ids\nscenario_sha256 frozen"]
+    SNAP --&gt;|"clientlist.write\n(tier-validated)"| VERD["Verdicts:\nNo+done / No+N-A /\nYes+finding-id / EMPTY+blocker"]
+    VERD --&gt;|"notes-only rows NEVER count covered"| ST["status + STATE digest progress"]
+    SNAP --&gt;|"planner cites CR ids"| GATE["checklist.gate\nunknown CR ⇒ refuse"]
+    VERD --&gt;|"clientlist.export"| CMP{"scenario hash\nstill identical?"}
+    CMP --&gt;|yes| OUT["Updated workbook copy\n(atomic, byte-identical scenarios)"]
+    CMP --&gt;|drift| REF["REFUSE — client edited the\nscenario text; re-import required"]</div></figure>
+<h2 id="6-containment-data-flow-two-lane-egress">6. Containment data flow (two-lane egress)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart LR
+    subgraph CONT["toolbox container — pensieve-net only"]
+        AG["agent commands"]
+    end
+    AG --&gt; SQ{"squid"}
+    SQ --&gt;|"lane 1: dstdomain allowlist\nfrom SCOPE.md, scoped ports only"| TGT["in-scope target"]
+    SQ --&gt;|"lane 2: provision lane\n(EMPTY at rest)"| REG["package registries\nonly during ADR-014 windows"]
+    SQ --&gt;|"everything else"| X["connection refused"]
+    HK["host-side tools (hook layer):\nscope-guard BLOCKS out-of-scope\ninjection-scan flags target-content\nprompt injection"] -.-&gt; AG</div></figure>
+<h2 id="7-swarm-wave-v011-isolation">7. Swarm wave (v0.11 isolation)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TD
+    AP["approved per-item plans"] --&gt; WAVE{"wave: min(max_parallel,\ntier cap, approved)"}
+    WAVE --&gt; W1["worker 1 (item A)"]
+    WAVE --&gt; W2["worker 2 (item B)"]
+    WAVE --&gt; W3["worker N (item X)"]
+    W1 --&gt; S1["scratch evidence"]
+    W2 --&gt; S2["scratch evidence"]
+    W3 --&gt; S3["scratch evidence"]
+    S1 &amp; S2 &amp; S3 --&gt; MERGE["SERIAL merge into ledger\n(hash chain stays valid across\nthe concurrent wave)"]
+    MERGE --&gt; DRAFTS["draft findings only\n(producer ≠ checker preserved)"]
+    DRAFTS --&gt; NEXT{"more approved plans?"}
+    NEXT --&gt;|yes| WAVE
+    NEXT --&gt;|no| VAL["independent validation lane"]</div></figure>
+<h2 id="8-retest-fingerprint-gate-v013">8. Retest fingerprint gate (v0.13)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TD
+    RE["/pensieve-retest"] --&gt; FD{"recon.fingerprint-diff\nlive markers vs FINGERPRINT.md"}
+    FD --&gt;|"same:true"| REPLAY["per-finding replay\noutcomes: fixed=retested_pass\nretained=retested_fail"]
+    FD --&gt;|"drift (named, both sides)"| ABORT["STOP: verdicts against a\ndifferent build are void →\nre-fingerprint (History kept) + redo"]
+    REPLAY --&gt; FLIP["report 'Retest Verdict Flips'\nfixed AND retained lists;\nworse = register a NEW finding"]</div></figure>
+<h2 id="9-vault-otp-economy-secrets-hygiene">9. Vault + OTP economy (secrets hygiene)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart LR
+    OP(("Operator")) --&gt;|"value via STDIN only"| VS["vault.set"]
+    VS --&gt; ENV["&lt;eng&gt;/.env — JSON slots\n0600 · atomic · gitignored"]
+    VS --&gt;|"existing key"| ROT["&lt;key&gt;.old.n preserved\n(same atomic write)"]
+    ENV --&gt; MG["vault.get/list/verify\nMASKED: length + sha8 only\n(no flag prints a value)"]
+    EV["evidence.put"] --&gt;|"note/basename contains\na vault KEY name"| WARN["non-fatal warning\n(names the key only)"]
+    OTP["otp_watch.py"] --&gt;|"0.5s poll of a file the\nOPERATOR drops a code into"| TGT2["adb input / xdotool entry"]
+    NOTE["HARD INVARIANT: no PENSIEVE tool ever requests\nor reads SMS/IVR/email/authenticator channels"]</div></figure>
+<h2 id="10-deployment-view">10. Deployment view</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart TB
+    subgraph HOSTM["operator machine (single host, fully local)"]
+        RT["runtime + pensieve install\n(~/.claude or ~/.hermes via ./install.sh)"]
+        SDKP["~/.pensieve/bin/pensieve-sdk (PATH)"]
+        VENV["~/.pensieve/venv — host-lane python\nopenpyxl · Pillow (probed, optional)"]
+        subgraph ENGSTACK["per-engagement compose project"]
+            NET2["pensieve-net bridge"]
+            TB2["pensieve-toolbox:local"]
+            SQ2["squid (conf read-only;\n2 writable dstdomain files)"]
+        end
+        DIRS["engagement dirs (git repos)\nTHE durable state"]
+    end
+    RT --&gt; SDKP
+    SDKP -.-&gt; VENV
+    TB2 --- NET2 --- SQ2
+    SDKP --&gt; DIRS
+    SDKP --&gt; ENGSTACK</div></figure>
+<h2 id="11-module-dependency-sketch-sdk-internals-simplified">11. Module dependency sketch (SDK internals, simplified)</h2>
+<figure class="diagram"><div class="dtools"><button class="dbtn" title="Expand">&#x2921; expand</button></div><div class="mermaid">flowchart LR
+    subgraph CORE["state spine"]
+        ST[state] --&gt; CK[checklist] &amp; FN[findings] &amp; CF[config]
+    end
+    ST --&gt; AP[approvals] &amp; AU[audit]
+    FN --&gt; EV[evidence] --&gt; VL[vault]
+    FN --&gt; RP[report] --&gt; PD[pdf] &amp; GR[graph]
+    CL[clientlist] --&gt; CK
+    ST --&gt; CL
+    SC[scope] --&gt; EN[env] &amp; TL[tools] &amp; MO[monitor]
+    RC[recon] --&gt; GR
+    SB[subagent] --&gt; SKL[skills] &amp; RB[runbook]
+    PK[pack] --&gt; RB
+    SEC[security sanitize] -.-&gt;|"sanitizes all responses"| ST</div></figure></section>
+    <nav class="pnrow"><a class="pn prev" href="04-IMPLEMENTATION-GAP-ANALYSIS.html">&#8592; prev</a><a class="pn next" href="06-RECOMMENDATIONS-AND-ROADMAP.html">next &#8594;</a></nav>
+    <footer class="foot">PENSIEVE · AGPL-3.0-only · GSD-lineage (attributed) · local handbook — no external services.</footer>
+  </main>
+</div>
+<div id="overlay" class="overlay" hidden><div class="ovbar"><span>diagram</span><button id="ovclose">&#10005; close</button></div><div id="ovbody"></div></div>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/app.js"></script>
+</body></html>

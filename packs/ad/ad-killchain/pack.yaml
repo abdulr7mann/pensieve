@@ -1,0 +1,19 @@
+name: Active Directory Killchain
+slug: ad/ad-killchain
+version: "1.0"
+tier: DEEP
+applies_to:
+  - black
+  - gray
+  - white
+source: https://attack.mitre.org/tactics/TA0009/ + https://github.com/spiffy/BloodHound
+license: CC-BY-4.0 (Mitre/ATT&CK, The Hacker Recipes, BloodHound); structure adapted for PENSIEVE
+tools:
+  - nmap|A|builtin|nmap
+  - bloodhound|A|pip|bloodhound
+  - netexec|A|pip|netexec
+  - impacket|A|pip|impacket
+  - smbclient|A|apt|smbclient
+  - crackmapexec|A|apt|crackmapexec
+checklist: checklist.md
+notes: "AD lane (ATT&CK-mapped): enum, kerberos, ADCS ESCx, BloodHound paths, lateral. DEEP enabled explicitly for regulated and bank work. Name the CWE and the ATT&CK technique ID in each finding."

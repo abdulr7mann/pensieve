@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recommendations and Roadmap — PENSIEVE Product Handbook</title>
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header class="top">
+  <div class="brand"><span class="logo">&#9673;</span><b>PENSIEVE</b><span class="tag">product handbook</span></div>
+  <nav class="docs"><a href="index.html">&#9673; Overview</a>
+<a href="01-PRD.html">01 · Product Requirements</a>
+<a href="02-HLD.html">02 · High-Level Design</a>
+<a href="03-LLD.html">03 · Low-Level Design</a>
+<a href="04-IMPLEMENTATION-GAP-ANALYSIS.html">04 · Implementation vs Intent</a>
+<a href="05-ARCHITECTURE-DIAGRAMS.html">05 · Architecture Diagrams</a>
+<a href="06-RECOMMENDATIONS-AND-ROADMAP.html" class="on">06 · Recommendations &amp; Roadmap</a></nav>
+  <div class="searchbox"><input id="q" type="search" placeholder="Search this document&#8230;" autocomplete="off"><span id="qcount" class="qcount"></span></div>
+  <button id="tocbtn" class="tocbtn" aria-label="Contents">&#9776;</button>
+</header>
+<div class="layout">
+  <aside class="toc" id="toc"><div class="toctitle">Contents</div><ul><li class="l1"><a href="#pensieve-recommendations-and-roadmap">PENSIEVE — Recommendations and Roadmap</a></li><li class="l2"><a href="#1-essential-blocking-or-strongly-advised-for-the-open-source-event">1. Essential (blocking or strongly advised for the open-source event)</a></li><li class="l2"><a href="#2-recommended-next-milestones-in-priority-order">2. Recommended (next milestones, in priority order)</a></li><li class="l2"><a href="#3-optional-future">3. Optional / future</a></li><li class="l2"><a href="#4-technical-debt-register-curated-from-the-v013-audit-this-review">4. Technical debt register (curated from the v0.13 audit + this review)</a></li><li class="l2"><a href="#5-security-posture-review-as-technical-reviewer">5. Security posture review (as technical reviewer)</a></li><li class="l2"><a href="#6-simplification-opportunities-do-more-with-less">6. Simplification opportunities (do MORE with LESS)</a></li><li class="l2"><a href="#7-suggested-sequencing-one-line-each-for-the-owner-decision">7. Suggested sequencing (one line each, for the owner decision)</a></li><li class="l2"><a href="#8-consistency-note">8. Consistency note</a></li></ul></aside>
+  <main id="main">
+    <section class="hero"><div class="heronum">06</div>
+      <h1>Recommendations and Roadmap</h1><p class="sub">Essential vs recommended vs optional — the technical-debt register and a suggested sequence.</p>
+      <div class="learn"><b>You will understand</b><ul><li>The four essentials for the open-source event</li><li>Ranked recommendations with reasoning (Hermes adapter first)</li><li>The curated debt register with risk and cost</li><li>Simplification rules: what NOT to build</li></ul></div>
+      <div class="meta">Generated from <code>docs/product/RECOMMENDATIONS_AND_ROADMAP.md</code> — the source of truth. Status: 2026-11-19, after v0.13 close.</div>
+    </section>
+    <section id="content"><h1 id="pensieve-recommendations-and-roadmap">PENSIEVE — Recommendations and Roadmap</h1>
+<p><strong>Status:</strong> 2026-11-19 · Basis: PRD.md, HLD.md, LLD.md, IMPLEMENTATION_GAP_ANALYSIS.md of this set <strong>Discipline:</strong> separated into ESSENTIAL (do before/with OSS publish), RECOMMENDED (next 1–2 milestones), OPTIONAL (future). Nothing below is authorized work — each item is a proposal for owner decision, per the standing process rule.</p>
+<hr>
+<div class="lane essential"><h2 id="1-essential-blocking-or-strongly-advised-for-the-open-source-event">1. Essential (blocking or strongly advised for the open-source event)</h2>
+<p>E-1 <strong>Execute the OSS publish checklist</strong> (<code>.planning/OSS-PUBLISH-CHECKLIST.md</code>, owner-approved strategy): fresh-squash public repo from the v0.13 tag; sweep public tree for private-context references (own-domain <span class="term" tabindex="0" data-def="One authorized pentest: scope, rules, timeline, findings, deliverables — PENSIEVE’s unit of work; lives as a directory on disk.">engagement</span> names in docs/ROADMAP.md, .planning phase summaries); decide .planning inclusion; README quickstart (clone → <code>./install.sh</code> → <code>lab/run.sh</code> → first validated finding — the 30-minute path); CONTRIBUTING.md pointing at <span class="term" tabindex="0" data-def="A declarative methodology bundle: pack.yaml + checklist.md + runbooks/. OWASP API, ASVS, MASVS etc.">PACK</span>-FORMAT + <span class="term" tabindex="0" data-def="A SKILL.md file pinning HOW to test one item: exact tool calls, expected evidence, pass/fail criteria.">RUNBOOK</span>-FORMAT; CI running the 714-test suite; verify AGPL + GSD attribution survive the squash. *Why essential: the repo is at the strongest state it will ever be for a first impression — every headline capability is test-pinned and live-verified; deferring only accumulates divergence.*</p>
+<p>E-2 <strong>Generate the CLI API reference from the dispatch table</strong> (bin/pensieve-sdk.cjs is the source of truth; today there is no standalone verb doc). *Why: the #1 onboarding artifact for an agent-operated tool is the verb list with accepted args; it can be generated deterministically (strict-args whitelists already encode accepted sets for new verbs).*</p>
+<p>E-3 <strong>Close G7's small gap: report.verify requires a proof-replay artifact</strong> (Nuclei template OR scripted replay attached) for every validated finding — turning the VALIDATION template's report-artifact section from discipline into a check. *Why: it is the last soft spot in the anti-slop firewall; cheap (a verify rule + tests); the original PRD promised it.*</p>
+<p>E-4 <strong>README "what this is NOT" section</strong> (professional-equipment stance, non-goals) carried into the public docs — the authorization stance is a feature and must not be misread post-publish.</p>
+</div><div class="lane recommended"><h2 id="2-recommended-next-milestones-in-priority-order">2. Recommended (next milestones, in priority order)</h2>
+<p>R-1 <strong>Hermes spawn adapter</strong> (gap §4): first-class isolated subagent spawning + translated agent install for the Hermes runtime, matching the CC path (<span class="term" tabindex="0" data-def="Architecture Decision Record — a numbered, dated decision with rationale (33 exist in docs/ARCHITECTURE.md).">ADR</span>-032 parity). *Why first: it changes the operator's own daily experience most; the runtime you actually run is currently the second-class citizen. Design note: the neutral-agent contract + agent-translate.cjs already exist — this is an install/spawn mapping job, not a redesign.*</p>
+<p>R-2 <strong>Strict-args whitelist for ALL verbs</strong> (today only v0.13-era verbs): one accepted-args table in the dispatch layer; refuse unknowns everywhere. The two orchestrator-caught defects this milestone were both flag-shape confusion — the fix is proven, just unfinished. *Bundle with E-2 (same table feeds the reference doc).*</p>
+<p>R-3 <strong>Knowledge distillation Track 2</strong> (approved in principle): RASP-neutralization ladder → mobile <span class="term" tabindex="0" data-def="A declarative methodology bundle: pack.yaml + checklist.md + runbooks/. OWASP API, ASVS, MASVS etc.">pack</span>; token-family/OAuth analysis runbooks → web/api packs; reference/lessons-from-the-field.md; <span class="term" tabindex="0" data-def="Rules of Engagement — what the tester may and may not do; recorded at scope time as ROE.md.">ROE</span> template additions (stop conditions, record-never-probe, client logistics). *Why: it converts the <span class="term" tabindex="0" data-def="One authorized pentest: scope, rules, timeline, findings, deliverables — PENSIEVE’s unit of work; lives as a directory on disk.">engagement</span> record's most transferable knowledge into the product's moat — content depth — before the details cool.*</p>
+<p>R-4 <strong>report.cjs split</strong> (compile vs render; 845 lines is the one module at maintenance-risk size) — pure refactor, suite-pinned, zero behavior change.</p>
+<p>R-5 <strong>NC decisions from the gap doc</strong> (owner, 10 minutes each): model-strategy (G6), <span class="term" tabindex="0" data-def="A declarative methodology bundle: pack.yaml + checklist.md + runbooks/. OWASP API, ASVS, MASVS etc.">pack</span> depth policy for OSS (NC-3), registry ambition (NC-4). These shape R-1/R-3 scoping.</p>
+</div><div class="lane optional"><h2 id="3-optional-future">3. Optional / future</h2>
+<p>O-1 Local-model routing picker + benchmark spike (G6 full closure; <span class="term" tabindex="0" data-def="Architecture Decision Record — a numbered, dated decision with rationale (33 exist in docs/ARCHITECTURE.md).">ADR</span>-006's deferred trigger). O-2 <span class="term" tabindex="0" data-def="A declarative methodology bundle: pack.yaml + checklist.md + runbooks/. OWASP API, ASVS, MASVS etc.">Pack</span> registry publishing (ADR-002) — only if a community actually forms; keep demoted. O-3 Mobile/AD/cloud/thickclient pack exercise program — driven by real engagements, per the original "demand-driven" intent. O-4 SEED-007 worker-contract follow-up. O-5 Live-usage telemetry — NO (non-goal, listed here only to keep it explicitly rejected on the record).</p>
+</div><h2 id="4-technical-debt-register-curated-from-the-v013-audit-this-review">4. Technical debt register (curated from the v0.13 audit + this review)</h2>
+<div class="tblwrap"><table>
+<thead><tr><th>Item</th><th>Risk</th><th>Cost to fix</th><th>Class</th></tr></thead><tbody>
+<tr><td>Strict-args coverage partial</td><td>operator/agent confusion (proven twice)</td><td>small</td><td>R-2</td></tr>
+<tr><td>Frontmatter parser: no inline YAML arrays</td><td>plan-cite confusion (bit the orchestrator once)</td><td>small (accept-or-document; parser swap is riskier than a docs pin)</td><td>documented pitfall</td></tr>
+<tr><td>sanitizeError over-redaction of key names</td><td>cosmetic (cannot leak)</td><td>medium (context-aware sanitizer)</td><td>accepted policy</td></tr>
+<tr><td>Single-writer <span class="term" tabindex="0" data-def="Append-only, hash-chained record of every raw capture; any tamper breaks verification.">evidence ledger</span></td><td>none at current scale; blocks hypothetical multi-host use</td><td>large (lock file or merge protocol)</td><td>by-design constraint</td></tr>
+<tr><td>report.cjs size</td><td>maintenance friction</td><td>medium</td><td>R-4</td></tr>
+<tr><td>Unexercised packs</td><td>expectation mismatch for OSS readers</td><td>small (honest manifests + E-4)</td><td>NC-3</td></tr>
+<tr><td>docs/ARCHITECTURE.md lags v0.8+ features in its header (still says v0.7; <span class="term" tabindex="0" data-def="Architecture Decision Record — a numbered, dated decision with rationale (33 exist in docs/ARCHITECTURE.md).">ADR</span>-026..033 exist but the system diagram predates <span class="term" tabindex="0" data-def="The imported client checklist tracker: position-keyed rows, frozen scenario text, three-tier verdicts.">clientlist</span>/<span class="term" tabindex="0" data-def="The engagement credential store: a 0600 gitignored .env of JSON slots; masked read-back only.">vault</span>)</td><td>doc drift for new readers</td><td>small (E-1 sweep can fold it in)</td><td>E-1</td></tr>
+</tbody></table></div>
+<h2 id="5-security-posture-review-as-technical-reviewer">5. Security posture review (as technical reviewer)</h2>
+<p>Strengths (test-enforced, not aspirational): network-first <span class="term" tabindex="0" data-def="Preventing out-of-scope traffic: a no-default-route network plus a scope-derived proxy allowlist.">containment</span> generated from scope; fail-closed state machine; <span class="term" tabindex="0" data-def="The agent that finds an issue never validates it; a different agent must replay the proof.">producer≠checker</span> with <span class="term" tabindex="0" data-def="Common Weakness Enumeration — the taxonomy of software weakness types.">CWE</span>-class evidence controls; hash-chained evidence; masked-only <span class="term" tabindex="0" data-def="The engagement credential store: a 0600 gitignored .env of JSON slots; masked read-back only.">vault</span>; output sanitization; supply-chain discipline (zero-dep SDK, pinned toolbox tools, <span class="term" tabindex="0" data-def="Host tools check for their dependencies and print exact install instructions when missing — never auto-install.">probe-and-instruct</span> host lane).</p>
+<p>Watch items (all documented, none silent): DNS-rebinding/CDN-shared-IP/redirect residuals are <span class="term" tabindex="0" data-def="Rules of Engagement — what the tester may and may not do; recorded at scope time as ROE.md.">ROE</span>-checker items by design — keep them in the public docs so OSS readers don't assume magic; host_tools exception class is only as strong as the hook layer on that runtime (ties to R-1); injection-scan is flag-and-arm, not a filter (correct — evidence integrity over convenience); the pre-commit confidentiality guard is host-local (untracked) — the publish-time sweep (E-1) must not rely on it being installed downstream.</p>
+<h2 id="6-simplification-opportunities-do-more-with-less">6. Simplification opportunities (do MORE with LESS)</h2>
+<ol>
+<li class="step">The <span class="term" tabindex="0" data-def="One authorized pentest: scope, rules, timeline, findings, deliverables — PENSIEVE’s unit of work; lives as a directory on disk.">engagement</span> lifecycle has 11 states; delivered→closed (no-retest) and validated-static already special-case. Resist adding more states — add side conditions instead (pattern proven in v0.6–v0.13).</li>
+<li class="step">One installer path (<span class="term" tabindex="0" data-def="Architecture Decision Record — a numbered, dated decision with rationale (33 exist in docs/ARCHITECTURE.md).">ADR</span>-033) was the last consolidation win; the next candidate is ONE docs generator (E-2) instead of hand-maintained verb lists anywhere.</li>
+<li class="step">Packs: resist per-<span class="term" tabindex="0" data-def="A declarative methodology bundle: pack.yaml + checklist.md + runbooks/. OWASP API, ASVS, MASVS etc.">pack</span> bespoke machinery; the <span class="term" tabindex="0" data-def="A SKILL.md file pinning HOW to test one item: exact tool calls, expected evidence, pass/fail criteria.">runbook</span> contract + injection mechanism covers new lanes without code (proven twice this milestone: PERIM + auth suites are pure content).</li>
+<li class="step">Do NOT add: web UI, DB, daemon, telemetry — each would break a load-bearing invariant (file state, zero-dep, no-phone-home).</li>
+</ol>
+<h2 id="7-suggested-sequencing-one-line-each-for-the-owner-decision">7. Suggested sequencing (one line each, for the owner decision)</h2>
+<ol>
+<li class="step">E-1..E-4 (OSS publish sprint, one milestone or part of one) →</li>
+<li class="step">R-1 Hermes adapter (+R-2 bundled) →</li>
+<li class="step">R-3 distillation content →</li>
+<li class="step">R-5 NC decisions fold into whichever of the above they gate.</li>
+</ol>
+<h2 id="8-consistency-note">8. Consistency note</h2>
+<p>This document agrees with: PRD §6.2/6.3 (planned/missing), GAP §6 (NC items), LLD §18 (sharp edges), and the repo's own staged checklists (OSS-PUBLISH-CHECKLIST, .planning seeds). Any future change to one should update the others.</p></section>
+    <nav class="pnrow"><a class="pn prev" href="05-ARCHITECTURE-DIAGRAMS.html">&#8592; prev</a><span></span></nav>
+    <footer class="foot">PENSIEVE · AGPL-3.0-only · GSD-lineage (attributed) · local handbook — no external services.</footer>
+  </main>
+</div>
+<div id="overlay" class="overlay" hidden><div class="ovbar"><span>diagram</span><button id="ovclose">&#10005; close</button></div><div id="ovbody"></div></div>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/app.js"></script>
+</body></html>

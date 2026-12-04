@@ -1,0 +1,19 @@
+name: ASVS Level 2 (web/API verification)
+slug: web/asvs-l2
+version: "1.0"
+tier: DEEP
+applies_to:
+  - web
+  - api
+  - gray
+  - white
+source: https://owasp.org/www-project-application-security-verification-standard/
+license: CC-BY-SA-4.0 (document); structure adapted for PENSIEVE
+tools:
+  - curl|A|builtin|curl
+  - httpx|A|builtin|httpx
+  - nuclei|A|builtin|nuclei
+  - ffuf|A|builtin|ffuf
+  - sqlmap|A|builtin|sqlmap
+checklist: checklist.md
+notes: ASVS 4.x L2 categories as verification lanes. Deeper than the default web pack — use for regulated/standard engagements.

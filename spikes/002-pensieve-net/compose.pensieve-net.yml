@@ -1,0 +1,33 @@
+name: pensieve-net-spike
+
+services:
+  egress:
+    image: ubuntu/squid:latest
+    container_name: pensieve-egress-spike
+    entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
+    volumes:
+      - ./squid/squid.conf:/etc/squid/squid.conf:ro
+      - ./squid/allowlist.txt:/etc/squid/allowlist.txt:ro
+    networks:
+      - pensieve-net    # faces toolbox + in-scope targets
+      - outbound      # faces internet (only egress has this)
+
+  toolbox:
+    image: pentest-toolbox:full
+    container_name: pensieve-toolbox-spike
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      - pensieve-net    # internal ONLY — no route off this network
+    environment:
+      http_proxy:  http://egress:3128
+      https_proxy: http://egress:3128
+      HTTP_PROXY:  http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      # in-scope targets reachable directly by network membership:
+      no_proxy:  juice-shop,localhost,127.0.0.1
+      NO_PROXY:  juice-shop,localhost,127.0.0.1
+
+networks:
+  pensieve-net:
+    internal: true   # docker-level: no external connectivity at all
+  outbound: {}

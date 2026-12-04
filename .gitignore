@@ -1,0 +1,6 @@
+__pycache__/
+
+# Private knowledge bases / client material — never commit (enforced by the
+# private pre-commit confidentiality guard in .git/hooks/pre-commit)
+*KNOWLEDGE_BASE.md
+*.private.md

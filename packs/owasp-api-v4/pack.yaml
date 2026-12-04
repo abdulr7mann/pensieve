@@ -1,0 +1,23 @@
+name: OWASP API Security Top 10 (2023)
+slug: owasp-api-v4
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - api
+  - gray
+  - black
+  - white
+source: https://owasp.org/API-Security/editions/2023/en/0x11-t10/
+license: CC-BY-SA-4.0 (document); structure adapted for PENSIEVE
+tools:
+  - curl|A|builtin|curl
+  - httpx|A|builtin|httpx
+  - nuclei|A|builtin|nuclei
+  - ffuf|A|builtin|ffuf
+  - sqlmap|A|builtin|sqlmap
+  - jq|A|builtin|jq
+  - jwt_tool|A|pip|jwt_tool
+  - httpie|A|pip|httpie
+  - graphw00f|A|pip|graphw00f
+checklist: checklist.md
+notes: Default-tier API pack; agents mark the status table and file findings per templates/FINDING.md; all traffic through the engagement proxy.

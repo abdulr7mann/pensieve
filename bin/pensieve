@@ -1,0 +1,452 @@
+#!/usr/bin/env node
+/**
+ * PENSIEVE CLI — GSD-style self-managed lifecycle.
+ *
+ *   install   [--runtime hermes|claude-code] [--profile DIR] [--source DIR] [--dry-run]
+ *   update    [--runtime R] [--dry-run] [--assume-updated]
+ *   uninstall [--runtime R] [--restore]
+ *   status    [--runtime R]
+ *   check
+ *   version
+ *   build-wiki [--categories a,b] [--files PATH] [--all] [--out PATH]
+ *
+ * Model (GSD update.md): source repo is the single source of truth. A marker
+ * file records what is installed where. update = detect source version ->
+ * diff installed manifest -> show changelog -> confirm -> clean-reinstall.
+ * install is idempotent (re-copy, refresh marker). uninstall removes our
+ * files and optionally restores pre-install backups.
+ *
+ * No external dependencies. Node 20+.
+ */
+'use strict';
+
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const os = require('os');
+const cp = require('child_process');
+const { translateAgent } = require('../src/pensieve-sdk/lib/agent-translate.cjs');
+
+// The 7 autonomous agents translated+installed for claude-code (explicit allowlist,
+// never a glob — pensieve-scoper stays inline, pensieve-code-auditor is not one of the 7).
+const AGENT_ALLOWLIST = [
+  'pensieve-reconner', 'pensieve-mapper', 'pensieve-planner', 'pensieve-tester',
+  'pensieve-validator', 'pensieve-reporter', 'pensieve-roe-checker',
+];
+
+const ROOT = path.resolve(__dirname, '..'); // repo root
+const HOME = process.env.HOME || os.homedir();
+
+function parseArgs(rest) {
+  const a = {};
+  for (let i = 0; i < rest.length; i++) {
+    const x = rest[i];
+    if (x.startsWith('--')) {
+      const restArg = x.slice(2);
+      const eq = restArg.indexOf('=');
+      if (eq >= 0) {
+        const k = restArg.slice(0, eq).replace(/-/g, '_');
+        a[k] = restArg.slice(eq + 1);
+      } else {
+        const k = restArg.replace(/-/g, '_');
+        if (i + 1 < rest.length && !rest[i + 1].startsWith('--')) a[k] = rest[++i];
+        else a[k] = true;
+      }
+    }
+  }
+  return a;
+}
+
+function readJson(p, d = {}) {
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch { return d; }
+}
+function wjson(p, o) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o, null, 2) + '\n'); }
+
+function hash(p) {
+  const buf = fs.readFileSync(p);
+  const h = require('crypto').createHash('sha256').update(buf).digest('hex');
+  return h.slice(0, 16);
+}
+
+/* ---------- version ---------- */
+function sourceVersion() {
+  const v = fs.existsSync(path.join(ROOT, 'VERSION')) ? fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim() : 'unknown';
+  return v;
+}
+
+/* ---------- manifest: what a runtime owns ---------- */
+function manifest(runtime, sourceRoot) {
+  const profile = (runtime === 'claude-code') ? path.join(HOME, '.claude') : path.join(HOME, '.hermes');
+  const out = { runtime, profile, source: sourceRoot, files: [] };
+  const src = (r) => path.join(sourceRoot, r);
+  const add = (from, to) => {
+    const f = path.join(from, to);
+    if (!fs.existsSync(f)) return;
+    out.files.push({ from: to, to: path.join(profile, to) });
+  };
+  if (runtime === 'hermes') {
+    add(src('runtimes/hermes'), 'skills/software-development/pensieve-framework/SKILL.md');
+    add(src('skills/pensieve'), 'skills/software-development/pensieve-framework/SKILL.md');
+    add(src('runtimes/hermes'), 'skills/software-development/pensieve-framework/references/orchestrator-core.md');
+    add(src('runtimes/hermes'), 'skills/software-development/pensieve-framework/references/live-engagement-ops.md');
+    // command skills (the 15 /pensieve-*)
+    const cmdDir = src('skills');
+    if (fs.existsSync(cmdDir)) {
+      for (const d of fs.readdirSync(cmdDir)) {
+        const dp = path.join(cmdDir, d, 'SKILL.md');
+        if (fs.existsSync(dp)) add(cmdDir, `skills/software-development/${d}/SKILL.md`);
+      }
+    }
+    // hooks
+    add(src('runtimes/hermes/hooks'), 'hooks/scope-guard.js');
+    add(src('runtimes/hermes/hooks'), 'hooks/pensieve-scope-guard.js');
+    // standalone scope-guard
+    add(src('runtimes/hermes'), 'scope-guard'); // dir? handled specially below
+  } else {
+    // claude-code: skills + commands
+    add(src('skills'), 'skills/pensieve-framework/SKILL.md');
+    add(src('skills/pensieve-framework'), 'skills/pensieve-framework/SKILL.md');
+    add(src('commands'), 'commands/pensieve-framework.md');
+    for (const d of fs.existsSync(src('commands')) ? fs.readdirSync(src('commands')) : []) {
+      const p = path.join(src('commands'), d);
+      if (fs.statSync(p).isFile()) add(src('commands'), `commands/${path.basename(p)}`);
+    }
+  }
+  return out;
+}
+
+/* ---------- dry run ---------- */
+function log(label, body) { process.stdout.write(label + '\n' + (body || '') + '\n\n'); }
+
+/* ---------- install ---------- */
+function install(opts = {}) {
+  const runtime = opts.runtime || process.env.PENSIEVE_RUNTIME || 'hermes';
+  const source = opts.source || ROOT;
+  const profileDir = (runtime === 'claude-code') ? path.join(HOME, '.claude') : path.join(HOME, '.hermes');
+  const marker = path.join(profileDir, '.pensieve-installed.json');
+  const backupRoot = path.join(profileDir, '.pensieve-backup');
+
+  if (!fs.existsSync(source) || !fs.existsSync(path.join(source, 'src', 'pensieve-sdk'))) {
+    fail(`source dir not found: ${source} (must be the PENSIEVE repo)`);
+  }
+  const files = buildFileList(runtime, source, profileDir); // [{from, to, size}]
+  const backup = opts.dryRun ? false : backupExisting(files, backupRoot);
+
+  if (opts.dryRun) {
+    log('[dry-run] would install', files.map(f => `${f.to}  (${hash(f.from)})`).join('\n  '));
+    return 0;
+  }
+
+  fs.mkdirSync(profileDir, { recursive: true });
+  let installed = 0, failed = 0;
+  for (const f of files) {
+    fs.mkdirSync(path.dirname(f.to), { recursive: true });
+    try {
+      if (f.transform === 'agent') fs.writeFileSync(f.to, translateAgent(fs.readFileSync(f.from, 'utf8'), runtime));
+      else fs.copyFileSync(f.from, f.to);
+      installed++;
+    } catch (e) {
+      failed++;
+      warn(`skip ${f.to}: ${e.message}`);
+    }
+  }
+  const markerData = {
+    runtime, profile: profileDir, source, source_version: sourceVersion(),
+    installed_at: new Date().toISOString(), installed: installed, failed,
+    backup_dir: backup, files: files.map(f => ({ from: f.from, to: f.to, sha: hash(f.from), size: f.from ? fs.statSync(f.from).size : 0 }))
+  };
+  // back up marker
+  if (fs.existsSync(marker)) fs.copyFileSync(marker, marker + '.bak');
+  wjson(marker, markerData);
+  reportInstalled(markerData, runtime);
+  return failed === 0 ? 0 : 1;
+}
+
+function backupExisting(files, backupRoot) {
+  const touched = new Set(files.map(f => f.to));
+  const existing = files.filter(f => fs.existsSync(f.to));
+  if (!existing.length) return null;
+  const out = path.join(backupRoot, new Date().toISOString().replace(/[:T-]/g, '_'));
+  fs.mkdirSync(out, { recursive: true });
+  for (const f of existing) {
+    const rel = path.relative(HOME, f.to);
+    const dst = path.join(out, rel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    try { fs.copyFileSync(f.to, dst); } catch {}
+  }
+  return out;
+}
+
+function buildFileList(runtime, source, profileDir) {
+  const files = [];
+  const push = (from, to) => {
+    if (!fs.existsSync(from) || path.dirname(to) === to) return;
+    files.push({ from, to: path.join(profileDir, to), src: from });
+  };
+  if (runtime === 'hermes') {
+    const skillDir = path.join(source, 'skills');
+    push(path.join(skillDir, 'pensieve-framework', 'SKILL.md'), 'skills/software-development/pensieve-framework/SKILL.md');
+    if (fs.existsSync(path.join(source, 'prompts', 'orchestrator-core.md')))
+      push(path.join(source, 'prompts', 'orchestrator-core.md'), 'skills/software-development/pensieve-framework/references/orchestrator-core.md');
+    if (fs.existsSync(path.join(source, 'reference', 'live-engagement-ops.md')))
+      push(path.join(source, 'reference', 'live-engagement-ops.md'), 'skills/software-development/pensieve-framework/references/live-engagement-ops.md');
+    for (const d of (fs.existsSync(skillDir) ? fs.readdirSync(skillDir) : [])) {
+      const sk = path.join(skillDir, d, 'SKILL.md');
+      if (fs.existsSync(sk)) push(sk, `skills/software-development/${d}/SKILL.md`);
+    }
+    for (const h of ['scope-guard.js', 'pensieve-scope-guard.js']) {
+      const h2 = path.join(source, 'runtimes', 'hermes', 'hooks', h);
+      if (fs.existsSync(h2)) push(h2, `hooks/${h}`);
+    }
+    const sg = path.join(source, 'runtimes/hermes', 'scope-guard');
+    if (fs.existsSync(sg)) push(sg, 'scope-guard');
+  } else {
+    const skillDir = path.join(source, 'skills');
+    if (fs.existsSync(path.join(skillDir, 'pensieve-framework', 'SKILL.md')))
+      push(path.join(skillDir, 'pensieve-framework', 'SKILL.md'), 'skills/pensieve-framework/SKILL.md');
+    const cmdDir = path.join(source, 'commands');
+    if (fs.existsSync(cmdDir)) {
+      for (const f of fs.readdirSync(cmdDir)) {
+        const p = path.join(cmdDir, f);
+        if (fs.statSync(p).isFile() && f.endsWith('.md')) push(p, `commands/${f}`);
+      }
+    }
+    // 7 autonomous agents — translated on install (transform flag), not plain-copied.
+    for (const name of AGENT_ALLOWLIST) {
+      const from = path.join(source, 'agents', `${name}.md`);
+      if (fs.existsSync(from)) {
+        files.push({ from, to: path.join(profileDir, `agents/${name}.md`), src: from, transform: 'agent' });
+      }
+    }
+  }
+  return files;
+}
+
+function reportInstalled(m, runtime) {
+  const rel = (p) => path.relative(HOME, p);
+  log(`PENSIEVE installed (${runtime})`,
+    `  version : ${m.source_version}\n` +
+    `  source  : ${m.source}\n` +
+    `  marker  : ${rel(path.join(m.profile, '.pensieve-installed.json'))}\n` +
+    `  files   : ${m.installed} ok${m.failed ? ` / ${m.failed} skipped` : ''}\n` +
+    `  backup  : ${m.backup_dir || '(none needed — nothing pre-existing)'}\n\n` +
+    `  To use:  /pensieve-help  (or /pensieve-new-engagement etc.)\n` +
+    `  Verify:  pensieve check  /  pensieve status`);
+}
+
+/* ---------- update ---------- */
+function update(opts = {}) {
+  const runtime = opts.runtime || 'hermes';
+  const markerPath = path.join((runtime === 'claude-code') ? path.join(HOME, '.claude') : path.join(HOME, '.hermes'), '.pensieve-installed.json');
+  const marker = readJson(markerPath);
+  if (!marker || !marker.profile) return warn('nothing to update — nothing installed. Run `pensieve install` first.') || 1;
+  const current = sourceVersion();
+  const prev = marker.source_version;
+  const changelog = buildChangelog(prev, current, marker.source);
+  log('PENSIEVE update',
+    `  installed: ${prev || '?'}  ->  source: ${current}\n` +
+    `  profile  : ${marker.profile}\n` +
+    (prev === current ? '  unchanged: source version matches installed version.\n' : '\n') +
+    (changelog ? '\n  changelog:\n' + changelog.split('\n').map(l => '    ' + l).join('\n') + '\n' : '') +
+    (prev === current ? '' : '\n' + (opts.assumeUpdated ? '  [assume-updated] auto-confirmed\n' : '  confirm? [y/N] ')) +
+    (prev === current ? '\n  nothing to do (idempotent re-install available).\n' : ''));
+  if (prev === current) {
+    warn('no version drift; reinstalling copies for hygiene (idempotent).');
+    return install(opts);
+  }
+  if (!opts.assumeUpdated && !process.env.PENSIEVE_ASSUME_UPDATED) {
+    if (!process.stdin.isTTY) {
+      console.warn('non-interactive: no update confirmed (stdin not TTY).');
+      return 1;
+    }
+    const r = fs.readFileSync(0, 'utf8');
+    const ans = (r || '').trim().toLowerCase();
+    if (ans[0] !== 'y') { console.warn('aborted (no drift-confirmation). Use --assume-updated to confirm.'); return 1; }
+  }
+  return install(opts);
+}
+
+function buildChangelog(prev, cur, src) {
+  try {
+    const f = path.join(src, 'docs', 'CHANGELOG.md');
+    if (!fs.existsSync(f)) return '';
+    const c = fs.readFileSync(f, 'utf8');
+    const lines = c.split('\n');
+    const from = prev.replace(/[v]/g, '');
+    const to = cur.replace(/[v]/g, '');
+    let out = [], inRange = false;
+    for (const l of lines) {
+      const m = l.match(/^v?([0-9]+)\.([0-9]+)(?:\.[0-9]+)?/);
+      if (m) { const v = m[0].replace(/^v/,''); if (from && to) { /* range */ } inRange = true; }
+      if (inRange) out.push(l);
+    }
+    return out.join('\n') || '';
+  } catch { return ''; }
+}
+
+/* ---------- status ---------- */
+function status(opts = {}) {
+  const runtime = opts.runtime || 'hermes';
+  const profileDir = (runtime === 'claude-code') ? path.join(HOME, '.claude') : path.join(HOME, '.hermes');
+  const marker = readJson(path.join(profileDir, '.pensieve-installed.json'));
+  const m = marker.source || 'n/a';
+  const v = marker.source_version || '?';
+  const sv = sourceVersion();
+  const drift = v !== sv ? 'DRIFT' : 'in-sync';
+  const cmdSkills = fs.existsSync(path.join(ROOT, 'skills')) ? fs.readdirSync(path.join(ROOT, 'skills')).length : 0;
+  const log = (l, r) => process.stdout.write(`${l.padEnd(12)}${r}\n`);
+  log('runtime   ', marker ? marker.runtime : '(none installed)');
+  log('profile   ', marker ? marker.profile : '(none)');
+  log('installed ', marker ? v : '-');
+  log('source    ', sv);
+  log('drift     ', drift);
+  log('files     ', marker ? `${marker.installed} ok${marker.failed ? ` / ${marker.failed} skipped` : ''}` : '-');
+  log('command sk', `${cmdSkills} in repo (${marker ? marker.profile : 'N/A'})`);
+  return 0;
+}
+
+/* ---------- uninstall ---------- */
+function uninstall(opts = {}) {
+  const runtime = opts.runtime || 'hermes';
+  const profileDir = (runtime === 'claude-code') ? path.join(HOME, '.claude') : path.join(HOME, '.hermes');
+  const marker = readJson(path.join(profileDir, '.pensieve-installed.json'));
+  if (!marker) return fail('nothing installed for ' + runtime);
+
+  const files = (marker.files || []);
+  let removed = 0;
+  // 1) back up recorded files if --restore (snapshot pre-removal)
+  let backupOut = null;
+  if (opts.restore) {
+    backupOut = path.join(profileDir, '.pensieve-backup', 'uninstall-' + new Date().toISOString().replace(/[:T-]/g, '_'));
+    fs.mkdirSync(backupOut, { recursive: true });
+    for (const f of files) if (fs.existsSync(f.to)) {
+      const rel = path.relative(HOME, f.to);
+      const dst = path.join(backupOut, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      try { fs.copyFileSync(f.to, dst); } catch {}
+    }
+  }
+  // 2) unlink each recorded file
+  for (const f of files) {
+    if (fs.existsSync(f.to)) { try { fs.unlinkSync(f.to); removed++; } catch { /* ignore */ } }
+  }
+  // 3) remove now-empty parent dirs, deepest first
+  const dirs = [...new Set(files.map(f => path.dirname(f.to)))]
+    .sort((a, b) => b.split('/').length - a.split('/').length);
+  for (const d of dirs) { try { if (fs.existsSync(d)) fs.rmdirSync(d); } catch { /* leave non-empty dirs */ } }
+  // 4) move marker out
+  const m = path.join(profileDir, '.pensieve-installed.json');
+  if (fs.existsSync(m)) fs.renameSync(m, m + '.uninstalled-' + new Date().toISOString().replace(/[:T-]/g, '_'));
+  console.log('PENSIEVE uninstalled (' + runtime + ')');
+  console.log(`  removed ${removed}/${files.length} recorded files; marker -> .pensieve-installed.json.uninstalled-*`);
+  if (opts.restore && backupOut) console.log('  pre-uninstall snapshot: ' + backupOut);
+  return 0;
+}
+
+/* ---------- check ---------- */
+function check(opts = {}) {
+  let ok = 0, warnc = 0;
+  const logOk = (m) => { ok++; console.log(`  ok  ${m}`); };
+  const logMiss = (m, lbl) => { warnc++; console.log(`  MISS ${m}  (${lbl})`); };
+  function verify(runtime, profileDir) {
+    const marker = readJson(path.join(profileDir, '.pensieve-installed.json'));
+    if (!marker || !marker.profile) { console.log(`  -- no marker in ${profileDir}\n`); return 0; }
+    for (const f of marker.files) {
+      fs.existsSync(f.to) ? logOk(f.to) : logMiss(f.to, 'marked file missing');
+    }
+    const sdk = path.join(ROOT, 'src', 'pensieve-sdk');
+    if (fs.existsSync(sdk)) {
+      try {
+        cp.execSync(`node ${path.join(sdk, 'bin', 'pensieve-sdk.cjs')} state.list`, { timeout: 15000 });
+        logOk('sdk state.list reachable');
+      } catch (e) {
+        warnc++;
+        console.log('  WARN sdk state.list failed: ' + (e.message || (e.stdout || '').toString().slice(0, 120)));
+      }
+    }
+    const skillDir = path.join(profileDir, 'skills', 'software-development');
+    let cmdCount = 0;
+    if (fs.existsSync(skillDir)) {
+      cmdCount = fs.readdirSync(skillDir).filter(d => {
+        const p = path.join(skillDir, d, 'SKILL.md');
+        return d.startsWith('pensieve-') && fs.existsSync(p);
+      }).length;
+    }
+    cmdCount ? logOk(`${cmdCount} /pensieve-* command skills in profile`) : logMiss(skillDir, 'command skills dir');
+    const agentDir = path.join(profileDir, 'agents');
+    const agents = fs.existsSync(agentDir)
+      ? fs.readdirSync(agentDir).filter(f => f.startsWith('pensieve-') && f.endsWith('.md')).sort()
+      : [];
+    if (agents.length) logOk(`${agents.length} pensieve agents in profile: ${agents.join(', ')}`);
+    console.log(`  [${runtime}]`);
+  }
+  console.log('PENSIEVE check');
+  verify('hermes', path.join(HOME, '.hermes'));
+  verify('claude-code', path.join(HOME, '.claude'));
+  console.log('result', `${ok} ok, ${warnc} warning(s)`);
+  return warnc === 0 ? 0 : 2;
+}
+
+function fail(m) { console.error('ERR: ' + m); return 1; }
+function warn(m) { console.warn('WARN: ' + m); return 0; }
+
+/* ---------- wiki (LLM-wiki over hacktricks) ---------- */
+function wiki(rest) {
+  const script = path.join(__dirname, 'build-wiki.py');
+  // forward any extra args after 'wiki' (e.g. --out, --categories)
+  const args = rest.slice(0).filter(a => !a.startsWith('-llm') || true);
+  return cp.spawnSync('python3', [script, ...rest], { stdio: 'inherit', cwd: ROOT });
+}
+function wikiShow() {
+  const wiki = process.env.WIKI_DIR || HOME;
+  const d = path.join(wiki, 'concepts');
+  if (!fs.existsSync(d)) { console.log(`wiki not built in ${wiki} (run: pensieve wiki --all --out ${wiki})`); return 0; }
+  const pages = fs.readdirSync(d).filter(f => f.endsWith('.md'));
+  const catPages = pages.filter(p => !p.includes('-'));
+  console.log(`Wiki at ${wiki} (${pages.length} pages, ${catPages.length} category pages)`);
+  let raw = 'n/a';
+  try {
+    if (fs.lstatSync(wiki + '/raw').isSymbolicLink()) raw = fs.readlinkSync(wiki + '/raw');
+  } catch (e) {}
+  console.log('raw ->', raw);
+  console.log('Rebuild:   pensieve wiki --all');
+  console.log('Synthesis: pensieve wiki --categories <cat> --llm on');
+  return 0;
+}
+
+function main() {
+  const c = process.argv[2] || 'help';
+  const rest = process.argv.slice(3);
+  const o = parseArgs(rest);
+  const runtime = o.runtime || 'hermes';
+  const source = o.source || ROOT;
+  let rc;
+  try {
+    switch (c) {
+      case 'version': console.log(sourceVersion()); return 0;
+      case 'install': return install({ runtime, source, profileDir: o.profileDir, dry_run: o['dry_run'], dryRun: o['dry_run'] });
+      case 'update': return update({ runtime, source, assumeUpdated: o['assume_updated'] });
+      case 'uninstall': return uninstall({ runtime, restore: o.restore });
+      case 'status': return status({ runtime });
+      case 'check': return check();
+      case 'build-wiki': case 'wiki': return wiki(rest);
+      case 'wiki-list': return wikiShow();
+      case 'help': case 'helps': case '':
+        console.log('PENSIEVE CLI — GSD self-managed lifecycle\n' +
+          '  install  [--runtime hermes|claude-code] [--source DIR] [--profile DIR] [--dry-run]\n' +
+          '  update   [--runtime R] [--source DIR] [--assume-updated]\n' +
+          '  uninstall [--runtime R] [--restore]\n' +
+          '  status   [--runtime R]\n' +
+          '  check\n' +
+          '  version\n' +
+          '  build-wiki  [--categories a,b] [--all] [--out PATH]\n\n' +
+          `source version: ${sourceVersion()}\nrepo: ${ROOT}`);
+        return 0;
+      default: console.error('unknown command: ' + c + '\n'); process.exit(2);
+    }
+  } catch (e) { console.error(e.message); return 1; }
+}
+
+main();

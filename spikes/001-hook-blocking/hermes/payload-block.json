@@ -1,0 +1,1 @@
+{"tool_name":"terminal","tool_input":{"command":"curl -s --max-time 5 http://example.com"}}

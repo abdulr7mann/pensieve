@@ -1,0 +1,24 @@
+name: Thick-client core (traffic, binary protections, files/IPC, reversing)
+slug: thickclient/thickclient-core
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - web
+  - api
+  - gray
+  - white
+  - black
+  - infra
+source: practice-internal (custom + reversing conventions; see thickclient skill)
+license: internal
+tools:
+  - mitmproxy|A|apt|mitmproxy
+  - wireshark|A|apt|wireshark
+  - gdb|A|apt|gdb
+  - strace|A|apt|strace
+  - radare2|A|apt|radare2
+  - xxd|A|builtin|xxd
+  - nmap|A|builtin|nmap
+  - ghidra|B|host-manual|host-bound decompiler (JVM; see thickclient skill)
+checklist: checklist.md
+notes: "Thick-client lane: traffic interception, binary protections, file and IPC and shared storage, local auth, and reversing. Lane-B tools (ghidra/IDA-class) are host-bound and declared in the plan. Name the CWE and the technique in each finding."

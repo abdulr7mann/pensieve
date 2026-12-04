@@ -1,0 +1,21 @@
+name: OWASP Testing Checklist (WSTG-derived)
+slug: web/owasp-testing-checklist
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - web
+  - gray
+  - black
+  - white
+source: https://github.com/OWASP/wstg
+license: CC-BY-SA-4.0 (document); structure adapted for PENSIEVE
+tools:
+  - curl|A|builtin|curl
+  - httpx|A|builtin|httpx
+  - nmap|A|builtin|nmap
+  - ffuf|A|builtin|ffuf
+  - nuclei|A|builtin|nuclei
+  - sqlmap|A|builtin|sqlmap
+  - python3|A|builtin|python3
+checklist: checklist.md
+notes: Row-per-test web checklist (ID / test / status / notes) as used by the practice; WSTG ids kept for traceability.

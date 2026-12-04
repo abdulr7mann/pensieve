@@ -1,0 +1,20 @@
+name: OWASP MASVS + MASTG Mobile
+slug: mobile/owasp-masvs
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - mobile
+  - api
+  - gray
+  - white
+  - black
+source: https://owasp.org/www-project-mobile-security-verification-standard/
+license: CC-BY-SA-4.0 (MASVS/MASTG docs); structure adapted for PENSIEVE
+tools:
+  - apktool|A|apt|apktool
+  - mitmproxy|A|apt|mitmproxy
+  - frida|A|apt|frida
+  - jadx|B|host-manual|host-bound Android decompilation (see mobile skill)
+  - adb|B|host-manual|Android Platform Tools (host; lane B per ADR-013)
+checklist: checklist.md
+notes: "Mobile lane: MASVS + MASTG test procedures. The Android emulator / AVD is a host tool (lane B) declared in the plan, never auto-provisioned. Name the MASVS category (STR, NET, CODE, INPUT) and the CWE in each finding."

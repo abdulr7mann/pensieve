@@ -1,0 +1,18 @@
+name: Fintech Practice Core
+slug: fintech/practice-core
+version: "1.0"
+tier: DEFAULT
+applies_to:
+  - api
+  - web
+  - gray
+  - black
+source: practice-internal (enrich from engagement notes)
+license: internal
+tools:
+  - curl|A|builtin|curl
+  - jq|A|builtin|jq
+  - python3|A|builtin|python3
+  - httpie|A|pip|httpie
+checklist: checklist.md
+notes: Fintech-heavy practice pack — OTP, transaction, anti-fraud, idempotency lanes. Seed checklist; enrich from practice notes over time. CWE-named findings mandatory.

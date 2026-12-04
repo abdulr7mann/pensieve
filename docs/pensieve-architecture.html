@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PENSIEVE — architecture &amp; workflow · Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#475569;
+      --color-soft:#64748b; --color-accent:#be123c;
+      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1320px; width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:0.66rem; font-weight:500; letter-spacing:0.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:0.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem); font-weight:400; letter-spacing:-0.02em; line-height:1.15; color:var(--color-ink); margin-bottom:0.5rem; }
+    .sub { font-family:var(--font-mono); font-size:0.72rem; color:var(--color-soft); margin-bottom:1.5rem; }
+    svg { width:100%; min-width:1100px; display:block; }
+    svg text { font-family:'Geist',sans-serif; }
+    .legend { display:flex; flex-wrap:wrap; gap:1rem 1.75rem; margin-top:1.25rem; font-size:0.72rem; color:var(--color-muted); align-items:center; }
+    .legend .sw { display:inline-block; width:14px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; border:1px solid rgba(45,49,66,0.25); }
+    .legend .ln { display:inline-block; width:22px; height:0; border-top:1.5px dashed; margin-right:6px; vertical-align:3px; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · System overview</p>
+    <h1>PENSIEVE — architecture &amp; workflow</h1>
+    <p class="sub">agents propose · the SDK decides · containment by construction · files over conversation · proof or it didn't happen</p>
+
+    <svg viewBox="0 0 1240 780" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">PENSIEVE architecture and workflow</title>
+      <desc id="arch-desc">Four human gates above a nine-phase workflow chain; an agent runtime band with a scope-guard; the deterministic SDK core and the engagement file root side by side; a containment band with toolbox, squid egress proxy and target; methodology packs feeding plans and a learnings loop back.</desc>
+      <defs>
+        <marker id="ah" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#475569"/></marker>
+        <marker id="ah-rose" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#be123c"/></marker>
+        <marker id="ah-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#b45309"/></marker>
+      </defs>
+
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+      <!-- ============ ZONES (bg -> zones -> arrows -> nodes) ============ -->
+      <rect x="40" y="196" width="1160" height="140" rx="8" fill="#f5f9ff" stroke="rgba(45,49,66,0.12)" stroke-width="1" stroke-dasharray="8,4"/>
+      <rect x="52" y="200" width="128" height="13" rx="2" fill="#f5f5f5"/>
+      <text x="116" y="210" fill="#64748b" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.14em">AGENT RUNTIME</text>
+
+      <rect x="60" y="372" width="620" height="196" rx="8" fill="#f0fdfa" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+      <rect x="72" y="376" width="128" height="13" rx="2" fill="#f5f5f5"/>
+      <text x="136" y="386" fill="#64748b" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.14em">DETERMINISTIC CORE</text>
+
+      <rect x="780" y="372" width="420" height="196" rx="8" fill="#f5f3ff" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+      <rect x="792" y="376" width="116" height="13" rx="2" fill="#f5f5f5"/>
+      <text x="850" y="386" fill="#64748b" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.14em">FILE TRUTH</text>
+
+      <rect x="40" y="596" width="920" height="110" rx="8" fill="#fffbeb" stroke="rgba(45,49,66,0.12)" stroke-width="1" stroke-dasharray="8,4"/>
+      <rect x="52" y="600" width="104" height="13" rx="2" fill="#f5f5f5"/>
+      <text x="104" y="610" fill="#64748b" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.14em">CONTAINMENT</text>
+
+      <!-- ============ ARROWS (before nodes) ============ -->
+      <!-- gates -> chain (human-gated, rose dashed, orthogonal into chain box tops) -->
+      <path d="M 130 68 V 92 H 118 V 118" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-rose)"/>
+      <path d="M 510 68 V 92 H 496 V 118" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-rose)"/>
+      <path d="M 890 68 V 92 H 874 V 118" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-rose)"/>
+      <!-- learnings gate -> packs (right-margin route, outside all zones, enters packs top) -->
+      <path d="M 1210 42 H 1218 Q 1226 42 1226 50 V 600 Q 1226 608 1218 608 H 1148 Q 1140 608 1140 616 V 636" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-rose)"/>
+      <!-- chain internal (horizontal, same y) -->
+      <line x1="176" y1="146" x2="184" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="302" y1="146" x2="310" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="428" y1="146" x2="436" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="554" y1="146" x2="562" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="680" y1="146" x2="688" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="806" y1="146" x2="814" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="932" y1="146" x2="940" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="1058" y1="146" x2="1066" y2="146" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- chain test box -> scope-guard (vertical into guard top) -->
+      <path d="M 622 172 V 248" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- runtime -> sdk (vertical into zone top) -->
+      <path d="M 200 314 V 368" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- sdk <-> engagement root (horizontal pair through the gap) -->
+      <line x1="680" y1="440" x2="776" y2="440" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="780" y1="500" x2="684" y2="500" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- sdk -> toolbox (vertical into toolbox top) -->
+      <path d="M 200 568 V 636" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- toolbox -> squid -> target (horizontal) -->
+      <line x1="340" y1="664" x2="396" y2="664" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <line x1="680" y1="664" x2="736" y2="664" stroke="#475569" stroke-width="1.2" marker-end="url(#ah)"/>
+      <!-- packs -> engagement root (amber dashed, vertical into zone bottom) -->
+      <path d="M 1040 636 V 572" fill="none" stroke="#b45309" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+      <!-- learnings loop: engagement root bottom -> packs top (rose dashed, L-path) -->
+      <path d="M 1000 568 V 608 H 1082 Q 1090 608 1090 616 V 636" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-rose)"/>
+
+      <!-- ============ LABEL MASKS (paper rects under every stroke-crossing label) ============ -->
+      <g font-family="'Geist Mono',monospace" font-size="7" fill="#475569">
+        <rect x="600" y="196" width="96" height="12" rx="2" fill="#f5f9ff"/><text x="648" y="205" text-anchor="middle">every tool call</text>
+        <rect x="208" y="336" width="72" height="12" rx="2" fill="#f5f5f5"/><text x="244" y="345" text-anchor="middle">sdk verbs only</text>
+        <rect x="686" y="428" width="88" height="12" rx="2" fill="#f5f5f5"/><text x="730" y="437" text-anchor="middle">sdk decides</text>
+        <rect x="686" y="488" width="88" height="12" rx="2" fill="#f5f5f5"/><text x="730" y="497" text-anchor="middle">files persist</text>
+        <rect x="208" y="592" width="72" height="12" rx="2" fill="#f5f5f5"/><text x="244" y="601" text-anchor="middle">env.up/down</text>
+        <rect x="352" y="650" width="44" height="12" rx="2" fill="#fffbeb"/><text x="374" y="659" text-anchor="middle">egress</text>
+        <rect x="688" y="650" width="44" height="12" rx="2" fill="#fffbeb"/><text x="710" y="659" text-anchor="middle">allow</text>
+        <rect x="1052" y="580" width="86" height="12" rx="2" fill="#f5f5f5"/><text x="1095" y="589" text-anchor="middle" fill="#b45309">methodology</text>
+        <rect x="1004" y="612" width="72" height="12" rx="2" fill="#f5f5f5"/><text x="1040" y="621" text-anchor="middle" fill="#be123c">learnings</text>
+        <rect x="640" y="62" width="66" height="12" rx="2" fill="#f5f5f5"/><text x="673" y="71" text-anchor="middle" fill="#be123c">you approve</text>
+      </g>
+
+      <!-- ============ HUMAN GATES (row 1) ============ -->
+      <g>
+        <rect x="40" y="16" width="180" height="52" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="130" y="38" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">HUMAN GATE</text>
+        <text x="130" y="54" text-anchor="middle" font-size="8" fill="#64748b" font-family="'Geist Mono',monospace">approves written scope</text>
+
+        <rect x="420" y="16" width="180" height="52" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="510" y="38" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">HUMAN GATE</text>
+        <text x="510" y="54" text-anchor="middle" font-size="8" fill="#64748b" font-family="'Geist Mono',monospace">approves test plan</text>
+
+        <rect x="800" y="16" width="180" height="52" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="890" y="38" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">HUMAN GATE</text>
+        <text x="890" y="54" text-anchor="middle" font-size="8" fill="#64748b" font-family="'Geist Mono',monospace">approves report</text>
+
+        <rect x="1030" y="16" width="180" height="52" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="1120" y="38" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">HUMAN GATE</text>
+        <text x="1120" y="54" text-anchor="middle" font-size="8" fill="#64748b" font-family="'Geist Mono',monospace">promotes learnings</text>
+      </g>
+
+      <!-- ============ /pensieve-* CHAIN (9 nodes) ============ -->
+      <g>
+        <rect x="60" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="118" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">scope</text>
+        <text x="118" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">SCOPE+ROE</text>
+
+        <rect x="186" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="244" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">recon</text>
+        <text x="244" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">passive</text>
+
+        <rect x="312" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="370" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">surface</text>
+        <text x="370" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">ATTACK-SURFACE</text>
+
+        <rect x="438" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="496" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">plan</text>
+        <text x="496" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">packs → PLANS/</text>
+
+        <rect x="564" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="622" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">test</text>
+        <text x="622" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">swarm · worker/item</text>
+
+        <rect x="690" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="748" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">validate</text>
+        <text x="748" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">independent replay</text>
+
+        <rect x="816" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="874" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">report</text>
+        <text x="874" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">compile + gates</text>
+
+        <rect x="942" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="1000" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">retest</text>
+        <text x="1000" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">evidence verdicts</text>
+
+        <rect x="1068" y="118" width="116" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="1126" y="141" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">close</text>
+        <text x="1126" y="158" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">RETROSPECTIVE</text>
+      </g>
+
+      <!-- ============ RUNTIME NODES ============ -->
+      <g>
+        <rect x="60" y="248" width="280" height="66" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="200" y="273" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">Agent runtime</text>
+        <text x="200" y="291" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">Claude Code · Hermes — one guard protocol</text>
+
+        <rect x="380" y="248" width="320" height="66" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="540" y="273" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">scope-guard · pre_tool_call</text>
+        <text x="540" y="291" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">fail-closed exit-2 · fires in spawned subagents</text>
+
+        <rect x="740" y="248" width="340" height="66" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="910" y="268" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">9 agent contracts · 7 spawn as isolated subagents</text>
+        <text x="910" y="284" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">reconner·mapper·planner·roe-checker·tester·validator·reporter</text>
+        <text x="910" y="297" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">scoper inline · code-auditor · installer translates the contract</text>
+      </g>
+
+      <!-- ============ SDK CORE (sub-rows) ============ -->
+      <g font-family="'Geist Mono',monospace">
+        <text x="80" y="408" font-size="11" font-weight="600" fill="#2d3142" font-family="'Geist',sans-serif">pensieve-sdk — deterministic core</text>
+        <text x="80" y="422" font-size="7.5" fill="#64748b">33 modules · zero-dependency Node CLI · 942 tests · strict TDD</text>
+
+        <rect x="80" y="436" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="224" y="453" text-anchor="middle" font-size="7.5" fill="#2d3142">scope.check · egress-conf · cvss.score (v4)</text>
+        <rect x="388" y="436" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="532" y="453" text-anchor="middle" font-size="7.5" fill="#2d3142">evidence.put · verify-chain (hash-chained · atomic)</text>
+
+        <rect x="80" y="470" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="224" y="487" text-anchor="middle" font-size="7.5" fill="#2d3142">findings.add · gate · retest · state machine</text>
+        <rect x="388" y="470" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="532" y="487" text-anchor="middle" font-size="7.5" fill="#2d3142">report.compile (client/exec/retest) · sarif</text>
+
+        <rect x="80" y="504" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="224" y="521" text-anchor="middle" font-size="7.5" fill="#2d3142">pack.* (learn/promote) · env.up/down</text>
+        <rect x="388" y="504" width="288" height="26" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="532" y="521" text-anchor="middle" font-size="7.5" fill="#2d3142">graph.* · subagent.* · plans.approved · config</text>
+
+        <rect x="80" y="538" width="596" height="22" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
+        <text x="378" y="553" text-anchor="middle" font-size="7.5" fill="#2d3142">waves (PATH-ordered, capped) · adaptive loop · goal.verify · client checklists (xlsx) · vault</text>
+      </g>
+
+      <!-- ============ ENGAGEMENT ROOT (file list) ============ -->
+      <g>
+        <text x="800" y="408" font-size="11" font-weight="600" fill="#2d3142">engagement root — flat, file truth</text>
+        <text x="800" y="422" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">cold-resume from disk · agents keep no state</text>
+        <g font-family="'Geist Mono',monospace" font-size="8" fill="#475569">
+          <text x="800" y="444">SCOPE.md · ROE.md — authorization, in writing</text>
+          <text x="800" y="461">ATTACK-SURFACE.md — hosts, ports, tech</text>
+          <text x="800" y="478">PLANS/ · RUN-LOGS/ — objective &amp; asset streams</text>
+          <text x="800" y="495">FINDINGS/ — draft → validated → delivered</text>
+          <text x="800" y="512">EVIDENCE/ — hash chain, verify-chain gate</text>
+          <text x="800" y="529">STATE.md — statuses → retesting → closed</text>
+          <text x="800" y="546">RETROSPECTIVE.md — learnings candidates</text>
+          <text x="800" y="563">report/ — REPORT.md · EXEC.md · retest variants</text>
+        </g>
+      </g>
+
+      <!-- ============ CONTAINMENT NODES ============ -->
+      <g>
+        <rect x="80" y="636" width="260" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="210" y="660" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">toolbox container</text>
+        <text x="210" y="676" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">pinned tools · uid 1000 · cap-drop ALL</text>
+
+        <rect x="400" y="636" width="280" height="56" rx="8" fill="rgba(190,18,60,0.08)" stroke="#be123c" stroke-width="1.4"/>
+        <text x="540" y="660" text-anchor="middle" font-size="11" font-weight="600" fill="#be123c">squid egress proxy</text>
+        <text x="540" y="676" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">allowlist generated from SCOPE.md · default-deny</text>
+
+        <rect x="740" y="636" width="200" height="56" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="840" y="660" text-anchor="middle" font-size="11" font-weight="500" fill="#2d3142">target</text>
+        <text x="840" y="676" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">in-scope hosts only</text>
+      </g>
+
+      <!-- ============ METHODOLOGY PACKS ============ -->
+      <g>
+        <rect x="980" y="636" width="220" height="56" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.2"/>
+        <text x="1090" y="654" text-anchor="middle" font-size="10" font-weight="500" fill="#2d3142">methodology packs (10)</text>
+        <text x="1090" y="668" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">owasp-api-v4 · wstg · asvs · fintech</text>
+        <text x="1090" y="681" text-anchor="middle" font-size="7.5" fill="#64748b" font-family="'Geist Mono',monospace">infra · whitebox · custom ingest</text>
+      </g>
+    </svg>
+
+    <div class="legend">
+      <span><span class="sw" style="background:rgba(190,18,60,0.12);border-color:#be123c"></span>human gates / enforcement</span>
+      <span><span class="sw" style="background:#f5f9ff"></span>runtime</span>
+      <span><span class="sw" style="background:#f0fdfa"></span>deterministic SDK</span>
+      <span><span class="sw" style="background:#f5f3ff"></span>file truth (engagement root)</span>
+      <span><span class="sw" style="background:#fffbeb"></span>containment / packs</span>
+      <span><span class="ln" style="border-color:#be123c"></span>human-gated flow</span>
+      <span><span class="ln" style="border-color:#b45309"></span>methodology / learnings</span>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: Cloud CIS Foundations + IAM / Metadata / Storage
+slug: cloud/cloud-cis
+version: "1.0"
+tier: DEEP
+applies_to:
+  - cloud
+  - api
+  - gray
+  - white
+source: https://www.cisecurity.org/
+license: CIS Controls (per-provider license); structure adapted for PENSIEVE
+tools:
+  - nmap|A|builtin|nmap
+  - curl|A|builtin|curl
+  - jq|A|builtin|jq
+  - awscli|A|pip|awscli
+  - gcloud|A|apt|google-cloud-cli
+  - azurecli|A|apt|azure-cli
+checklist: checklist.md
+notes: "Cloud lane: CIS Foundations per provider plus IAM, metadata-service, and storage attack paths. DEEP for regulated cloud work. Name the cloud provider, CIS control ID, and CWE in each finding. All CLI calls are scoped to the target account only."

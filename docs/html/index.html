@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PENSIEVE — Product &amp; Architecture Handbook</title>
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header class="top"><div class="brand"><span class="logo">&#9673;</span><b>PENSIEVE</b><span class="tag">product handbook</span></div>
+<nav class="docs"><a href="index.html" class="on">&#9673; Overview</a>
+<a href="01-PRD.html">01 · Product Requirements</a>
+<a href="02-HLD.html">02 · High-Level Design</a>
+<a href="03-LLD.html">03 · Low-Level Design</a>
+<a href="04-IMPLEMENTATION-GAP-ANALYSIS.html">04 · Implementation vs Intent</a>
+<a href="05-ARCHITECTURE-DIAGRAMS.html">05 · Architecture Diagrams</a>
+<a href="06-RECOMMENDATIONS-AND-ROADMAP.html">06 · Recommendations &amp; Roadmap</a></nav><div class="searchbox"></div><button id="tocbtn" class="tocbtn" style="display:none">&#9776;</button></header>
+<main class="index">
+  <section class="ihero">
+    <h1>An engagement operating system for AI-driven penetration testing</h1>
+    <p>PENSIEVE sits between a human pentester (and their AI agents) and the engagement itself. It does not replace the
+    tester's runtime or tools; it adds what neither has: <b>file-based engagement state</b> that survives for weeks,
+    <b>deterministic gates</b> that refuse protocol violations (unvalidated findings ship nowhere; out-of-scope traffic is
+    network-blocked), <b>evidence with chain-of-custody</b>, <b>client-checklist tracking</b>, and a <b>report compiler</b>
+    whose numbers come from code, never from a model's prose. It is professional equipment: it assumes the operator is
+    authorized and does not police licensing.</p>
+    <div class="stats"><div class="stat"><b>v0.13</b><span>current release</span></div><div class="stat"><b>714</b><span>tests, 0 fail</span></div><div class="stat"><b>24</b><span>SDK modules</span></div><div class="stat"><b>~70</b><span>CLI verbs</span></div><div class="stat"><b>11</b><span>methodology packs</span></div><div class="stat"><b>10</b><span>typed agents</span></div><div class="stat"><b>8</b><span>milestones shipped</span></div><div class="stat"><b>0</b><span>runtime dependencies</span></div></div>
+  </section>
+  <section>
+    <h2>Recommended reading order</h2>
+    <ol class="path">
+      <li><a href="01-PRD.html"><b>01 · Product Requirements</b></a> — what it is and why each feature exists</li>
+      <li><a href="02-HLD.html"><b>02 · High-Level Design</b></a> — the system shape and security architecture</li>
+      <li><a href="03-LLD.html"><b>03 · Low-Level Design</b></a> — module internals, APIs, data models (expand as needed)</li>
+      <li><a href="04-IMPLEMENTATION-GAP-ANALYSIS.html"><b>04 · Implementation vs Intent</b></a> — what matches your original vision, what doesn't, what's missing</li>
+      <li><a href="05-ARCHITECTURE-DIAGRAMS.html"><b>05 · Diagrams</b></a> — the visual companion to 02/03</li>
+      <li><a href="06-RECOMMENDATIONS-AND-ROADMAP.html"><b>06 · Recommendations</b></a> — what to build next and why</li>
+    </ol>
+  </section>
+  <section>
+    <h2>The handbook</h2>
+    <div class="cards"><a class="card 01" href="01-PRD.html"><div class="cnum">01</div><div class="cic">◆</div><h3>Product Requirements Document</h3><p>What PENSIEVE is, who it serves, what it promises — and what each feature is for.</p><ul><li>The problem PENSIEVE exists to solve (the four walls + the client-tracker wall)</li><li>Vision, goals G1–G10 and where each stands today</li></ul></a>
+<a class="card 02" href="02-HLD.html"><div class="cnum">02</div><div class="cic">⬡</div><h3>High-Level Design</h3><p>The system shape: layers, components, deployment, security architecture, and data flow.</p><ul><li>The five-layer architecture and why each layer exists</li><li>How every component talks to every other component</li></ul></a>
+<a class="card 03" href="03-LLD.html"><div class="cnum">03</div><div class="cic">◈</div><h3>Low-Level Design</h3><p>Module-by-module internals: state machine, containment math, evidence chain, gates, clientlist, vault.</p><ul><li>Every SDK module: what / does / why / how / interactions / failure / verdict</li><li>The real API surface (~70 CLI verbs) and the file-state data model</li></ul></a>
+<a class="card 04" href="04-IMPLEMENTATION-GAP-ANALYSIS.html"><div class="cnum">04</div><div class="cic">◐</div><h3>Implementation Gap Analysis</h3><p>Every original goal and scope item, classified: implemented / partial / missing / different / needs-clarification.</p><ul><li>Goal-by-goal scorecard against the original 2026-09 PRD</li><li>The v0.1 scope card checked line by line</li></ul></a>
+<a class="card 05" href="05-ARCHITECTURE-DIAGRAMS.html"><div class="cnum">05</div><div class="cic">▦</div><h3>Architecture Diagrams</h3><p>Eleven interactive diagrams: system context, lifecycle, evidence discipline, containment, swarm, retest, vault.</p><ul><li>Every diagram rendered live (zoom with the expand button)</li><li>The testing data path step by step</li></ul></a>
+<a class="card 06" href="06-RECOMMENDATIONS-AND-ROADMAP.html"><div class="cnum">06</div><div class="cic">➤</div><h3>Recommendations and Roadmap</h3><p>Essential vs recommended vs optional — the technical-debt register and a suggested sequence.</p><ul><li>The four essentials for the open-source event</li><li>Ranked recommendations with reasoning (Hermes adapter first)</li></ul></a></div>
+  </section>
+  <section>
+    <h2>The system at a glance</h2>
+    <figure class="diagram"><div class="dtools"><button class="dbtn">&#x2921; expand</button></div>
+    <div class="mermaid">
+flowchart LR
+  U((Operator)) -->|"/pensieve-* commands"| C[Command layer]
+  C --> W[Workflow layer] --> A[Agent layer]
+  W --> S[pensieve-sdk · deterministic gates]
+  A --> S
+  S --> F[(Engagement file state)]
+  S --> D[Docker: toolbox + squid containment] --> T((Target))
+    </div></figure>
+    <p class="small">Rendered locally — no external services. Generated from the six markdown sources in
+    <code>docs/product/</code> (the source of truth; regenerate with <code>python3 docs/html/assets/build.py</code>).</p>
+  </section>
+</main>
+<footer class="foot">PENSIEVE · AGPL-3.0-only · GSD-lineage (attributed, not a fork) · v0.13 · 2026-11-19</footer>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/app.js"></script>
+</body></html>

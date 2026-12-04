@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" role="img" aria-labelledby="title desc">
+  <title id="title">Pensieve architecture and workflow</title>
+  <desc id="desc">Architecture overview showing the engagement workflow, human approval gates, agent runtime and scope guard, deterministic SDK, engagement files, containment network, and methodology packs.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0L9 3.5L0 7Z" fill="#64748b"/></marker>
+    <marker id="arrow-red" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0L9 3.5L0 7Z" fill="#b45359"/></marker>
+    <marker id="arrow-amber" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0L9 3.5L0 7Z" fill="#a16b2b"/></marker>
+    <style>
+      text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#202a35}
+      .eyebrow{font-size:11px;font-weight:700;letter-spacing:1.6px;fill:#687582}
+      .heading{font-size:17px;font-weight:650}
+      .sub{font-size:12px;fill:#64717e}
+      .node-title{font-size:14px;font-weight:650}
+      .node-sub{font-size:11px;fill:#64717e}
+      .mono{font-family:"SFMono-Regular",Consolas,monospace;font-size:11px}
+      .flow{stroke:#788592;stroke-width:1.7;fill:none;marker-end:url(#arrow)}
+      .human-flow{stroke:#b45359;stroke-width:1.5;stroke-dasharray:5 5;fill:none;marker-end:url(#arrow-red)}
+      .method-flow{stroke:#a16b2b;stroke-width:1.5;stroke-dasharray:5 5;fill:none;marker-end:url(#arrow-amber)}
+      .panel{fill:#fff;stroke:#d9e0e6;stroke-width:1.2}
+      .node{fill:#fff;stroke:#cbd4dc;stroke-width:1.2}
+      .runtime{fill:#f2f6fa;stroke:#9eb2c5}
+      .guard{fill:#fbf2f2;stroke:#c98c90}
+      .sdk{fill:#f0f6f4;stroke:#7ea99d}
+      .files{fill:#f5f4f8;stroke:#aaa2bd}
+      .contain{fill:#f8f5ef;stroke:#c6ad83}
+      .human{fill:#fbf2f2;stroke:#c98c90}
+      .pill{fill:#fff;stroke:#d9e0e6}
+      .small-label{font-size:10px;fill:#697683}
+    </style>
+  </defs>
+
+  <rect width="1600" height="1180" fill="#f7f8f9"/>
+  <rect x="28" y="28" width="1544" height="1124" rx="10" fill="#fff" stroke="#dfe4e8"/>
+
+  <!-- Header -->
+  <text x="64" y="76" font-size="25" font-weight="700" letter-spacing="-0.5">Pensieve</text>
+  <text x="64" y="101" font-size="13" fill="#64717e">Pentest Evidence Narrative Store for Isolated Execution &amp; Verified Evidence</text>
+  <text x="1536" y="74" text-anchor="end" class="eyebrow">ARCHITECTURE / WORKFLOW</text>
+  <text x="1536" y="99" text-anchor="end" class="sub">v1.0.0  ·  pensieve-sdk 942/941 tests</text>
+  <line x1="64" y1="124" x2="1536" y2="124" stroke="#e4e8eb"/>
+
+  <!-- Workflow -->
+  <text x="64" y="160" class="eyebrow">01 / ENGAGEMENT WORKFLOW</text>
+  <text x="1536" y="160" text-anchor="end" class="sub">Agents propose. The SDK enforces state and policy.</text>
+
+  <!-- Human approval gates -->
+  <g>
+    <rect class="human" x="64" y="181" width="270" height="48" rx="5"/>
+    <text x="82" y="201" class="eyebrow" fill="#9e4c52">HUMAN APPROVAL 01</text>
+    <text x="82" y="218" class="node-sub">Written scope and rules of engagement</text>
+    <rect class="human" x="430" y="181" width="270" height="48" rx="5"/>
+    <text x="448" y="201" class="eyebrow" fill="#9e4c52">HUMAN APPROVAL 02</text>
+    <text x="448" y="218" class="node-sub">Test plan approval</text>
+    <rect class="human" x="796" y="181" width="270" height="48" rx="5"/>
+    <text x="814" y="201" class="eyebrow" fill="#9e4c52">HUMAN APPROVAL 03</text>
+    <text x="814" y="218" class="node-sub">Report approval</text>
+    <rect class="human" x="1162" y="181" width="270" height="48" rx="5"/>
+    <text x="1180" y="201" class="eyebrow" fill="#9e4c52">HUMAN APPROVAL 04</text>
+    <text x="1180" y="218" class="node-sub">Promote pack learnings</text>
+  </g>
+
+  <!-- workflow connectors behind nodes -->
+  <g class="flow">
+    <path d="M234 277H248"/><path d="M416 277H430"/><path d="M598 277H612"/>
+    <path d="M780 277H794"/><path d="M962 277H976"/><path d="M1144 277H1158"/><path d="M1326 277H1340"/>
+  </g>
+  <g class="human-flow">
+    <path d="M199 229V251"/><path d="M565 229V251"/><path d="M931 229V251"/><path d="M1297 229V251"/>
+  </g>
+
+  <!-- workflow nodes -->
+  <g>
+    <rect class="node" x="64" y="251" width="170" height="52" rx="5"/>
+    <text x="149" y="273" text-anchor="middle" class="node-title">Scope</text><text x="149" y="290" text-anchor="middle" class="node-sub">SCOPE.md + ROE</text>
+    <rect class="node" x="248" y="251" width="168" height="52" rx="5"/>
+    <text x="332" y="273" text-anchor="middle" class="node-title">Recon</text><text x="332" y="290" text-anchor="middle" class="node-sub">Passive</text>
+    <rect class="node" x="430" y="251" width="168" height="52" rx="5"/>
+    <text x="514" y="273" text-anchor="middle" class="node-title">Surface</text><text x="514" y="290" text-anchor="middle" class="node-sub">ATTACK-SURFACE</text>
+    <rect class="node" x="612" y="251" width="168" height="52" rx="5"/>
+    <text x="696" y="273" text-anchor="middle" class="node-title">Plan</text><text x="696" y="290" text-anchor="middle" class="node-sub">Packs → PLANS/</text>
+    <rect class="node" x="794" y="251" width="168" height="52" rx="5"/>
+    <text x="878" y="273" text-anchor="middle" class="node-title">Test</text><text x="878" y="290" text-anchor="middle" class="node-sub">Per-item worker swarm</text>
+    <rect class="node" x="976" y="251" width="168" height="52" rx="5"/>
+    <text x="1060" y="273" text-anchor="middle" class="node-title">Validate</text><text x="1060" y="290" text-anchor="middle" class="node-sub">Independent replay</text>
+    <rect class="node" x="1158" y="251" width="168" height="52" rx="5"/>
+    <text x="1242" y="273" text-anchor="middle" class="node-title">Report</text><text x="1242" y="290" text-anchor="middle" class="node-sub">Compile + approval</text>
+    <rect class="node" x="1340" y="251" width="168" height="52" rx="5"/>
+    <text x="1424" y="273" text-anchor="middle" class="node-title">Retest / close</text><text x="1424" y="290" text-anchor="middle" class="node-sub">Evidence verdicts · retrospective</text>
+  </g>
+
+  <!-- Runtime -->
+  <rect class="panel" x="64" y="342" width="1472" height="206" rx="7"/>
+  <text x="88" y="373" class="eyebrow">02 / AGENT EXECUTION</text>
+  <text x="1512" y="373" text-anchor="end" class="sub">One guard protocol across supported runtimes</text>
+
+  <rect class="runtime" x="88" y="397" width="360" height="112" rx="5"/>
+  <text x="112" y="426" class="node-title">Agent runtime</text>
+  <text x="112" y="449" class="node-sub">Claude Code · primary runtime</text>
+  <text x="112" y="468" class="node-sub">Isolated subagents</text>
+  <text x="112" y="490" class="node-sub">Hermes · first-class runtime</text>
+
+  <path class="flow" d="M448 453H484"/>
+  <rect class="guard" x="484" y="397" width="360" height="112" rx="5"/>
+  <text x="508" y="426" class="node-title">scope-guard · pre_tool_call</text>
+  <text x="508" y="449" class="node-sub">Fail-closed · exit code 2</text>
+  <text x="508" y="468" class="node-sub">Runs in spawned subagents</text>
+  <text x="508" y="490" class="node-sub">Every tool call passes the guard</text>
+
+  <path class="flow" d="M844 453H880"/>
+  <rect class="runtime" x="880" y="397" width="632" height="112" rx="5"/>
+  <text x="904" y="426" class="node-title">Agent contracts</text>
+  <text x="904" y="449" class="node-sub">9 contracts · 7 isolated subagents</text>
+  <text x="904" y="470" class="mono">reconner · mapper · planner · roe-checker · tester · validator · reporter</text>
+  <text x="904" y="490" class="node-sub">scoper runs inline · code-auditor · installer translates the contract</text>
+
+  <!-- SDK + engagement files -->
+  <text x="64" y="593" class="eyebrow">03 / CONTROL PLANE AND PERSISTENT STATE</text>
+  <text x="1536" y="593" text-anchor="end" class="sub">Runtime agents are stateless between runs; engagement state is on disk.</text>
+
+  <rect class="sdk" x="64" y="615" width="850" height="290" rx="7"/>
+  <text x="92" y="650" class="heading" fill="#286b5b">pensieve-sdk</text>
+  <text x="92" y="672" class="sub">Deterministic core · 33 modules · zero-dependency Node CLI · 942/941 tests · strict TDD</text>
+  <line x1="92" y1="691" x2="886" y2="691" stroke="#d1e2dc"/>
+  <g>
+    <rect class="pill" x="92" y="711" width="378" height="43" rx="4"/>
+    <text x="110" y="737" class="mono">scope.check · egress-conf · cvss.score (v4)</text>
+    <rect class="pill" x="486" y="711" width="400" height="43" rx="4"/>
+    <text x="504" y="737" class="mono">evidence.put · verify-chain</text>
+    <rect class="pill" x="92" y="766" width="378" height="43" rx="4"/>
+    <text x="110" y="792" class="mono">findings.add · gate · retest · state machine</text>
+    <rect class="pill" x="486" y="766" width="400" height="43" rx="4"/>
+    <text x="504" y="792" class="mono">report.compile · client / exec / retest · SARIF</text>
+    <rect class="pill" x="92" y="821" width="378" height="43" rx="4"/>
+    <text x="110" y="847" class="mono">pack.learn / promote · env.up / down</text>
+    <rect class="pill" x="486" y="821" width="400" height="43" rx="4"/>
+    <text x="504" y="847" class="mono">graph.attack-path · subagent · plans.approved · config</text>
+  </g>
+
+  <rect class="files" x="950" y="615" width="586" height="290" rx="7"/>
+  <text x="978" y="650" class="heading" fill="#625a78">Engagement root</text>
+  <text x="978" y="672" class="sub">File-based source of truth · cold resume from disk</text>
+  <line x1="978" y1="691" x2="1508" y2="691" stroke="#dedbe6"/>
+  <g class="mono" fill="#504866">
+    <text x="978" y="718">SCOPE.md · ROE.md</text><text x="1508" y="718" text-anchor="end" class="node-sub">authorization</text>
+    <text x="978" y="741">ATTACK-SURFACE.md</text><text x="1508" y="741" text-anchor="end" class="node-sub">hosts · ports · tech</text>
+    <text x="978" y="764">PLANS/ · RUN-LOGS/</text><text x="1508" y="764" text-anchor="end" class="node-sub">objectives · asset streams</text>
+    <text x="978" y="787">FINDINGS/</text><text x="1508" y="787" text-anchor="end" class="node-sub">draft → validated → delivered</text>
+    <text x="978" y="810">EVIDENCE/</text><text x="1508" y="810" text-anchor="end" class="node-sub">hash chain · verify-chain gate</text>
+    <text x="978" y="833">STATE.md · RETROSPECTIVE.md</text><text x="1508" y="833" text-anchor="end" class="node-sub">status · retest · learnings</text>
+    <text x="978" y="856">report/</text><text x="1508" y="856" text-anchor="end" class="node-sub">REPORT.md · EXEC.md · retest variants</text>
+  </g>
+
+  <!-- relationship between SDK and files -->
+  <path d="M914 760H950" stroke="#64748b" stroke-width="1.7" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="902" y="724" width="60" height="24" rx="3" fill="#fff" stroke="#d9e0e6"/>
+  <text x="932" y="740" text-anchor="middle" class="small-label">reads / writes</text>
+
+  <!-- runtime to sdk -->
+  <path class="flow" d="M268 548V615"/>
+  <text x="284" y="584" class="small-label">state changes through SDK</text>
+
+  <!-- containment + packs -->
+  <text x="64" y="950" class="eyebrow">04 / EXECUTION BOUNDARY AND REUSABLE METHODOLOGY</text>
+  <rect class="contain" x="64" y="972" width="1010" height="142" rx="7"/>
+  <text x="88" y="1001" class="node-title">Contained testing environment</text>
+  <text x="1050" y="1001" text-anchor="end" class="node-sub">Docker pensieve-net · default deny</text>
+
+  <rect x="88" y="1020" width="270" height="68" rx="5" fill="#fff" stroke="#c6ad83"/>
+  <text x="223" y="1047" text-anchor="middle" class="node-title">Toolbox container</text>
+  <text x="223" y="1067" text-anchor="middle" class="node-sub">pinned tools · uid 1000 · cap-drop ALL</text>
+  <path class="flow" d="M358 1054H404"/>
+  <text x="381" y="1041" text-anchor="middle" class="small-label">egress</text>
+  <rect x="404" y="1020" width="290" height="68" rx="5" fill="#fbf2f2" stroke="#c98c90"/>
+  <text x="549" y="1047" text-anchor="middle" class="node-title">Squid egress proxy</text>
+  <text x="549" y="1067" text-anchor="middle" class="node-sub">Allowlist generated from SCOPE.md</text>
+  <path class="flow" d="M694 1054H740"/>
+  <text x="717" y="1041" text-anchor="middle" class="small-label">allowlist</text>
+  <rect x="740" y="1020" width="300" height="68" rx="5" fill="#fff" stroke="#cbd4dc"/>
+  <text x="890" y="1047" text-anchor="middle" class="node-title">In-scope target</text>
+  <text x="890" y="1067" text-anchor="middle" class="node-sub">Only authorized hosts</text>
+
+  <rect class="contain" x="1100" y="972" width="436" height="142" rx="7"/>
+  <text x="1124" y="1001" class="node-title">Methodology packs · 10</text>
+  <text x="1124" y="1030" class="mono">owasp-api-v4 · web · fintech</text>
+  <text x="1124" y="1052" class="mono">infra · whitebox · custom ingest</text>
+  <text x="1124" y="1081" class="node-sub">Packs inform plans; learnings remain candidates</text>
+
+  <!-- flows from SDK and pack feedback -->
+  <path class="flow" d="M268 905V936H223V1020"/>
+  <text x="285" y="931" class="small-label">env.up / env.down</text>
+  <path class="method-flow" d="M1318 972V934H696V303"/>
+  <text x="1018" y="925" class="small-label">methodology informs planning</text>
+  <path class="human-flow" d="M1424 303V318H1548V1142H1318V1114"/>
+  <text x="1382" y="1137" text-anchor="end" class="small-label">approved learnings only</text>
+
+  <!-- Footer legend -->
+  <line x1="64" y1="1140" x2="1536" y2="1140" stroke="#e4e8eb"/>
+  <text x="64" y="1163" class="small-label">Blue-grey: runtime  ·  muted red: human approval / enforcement  ·  green: deterministic SDK  ·  violet: persisted engagement files  ·  sand: containment / methodology</text>
+  <text x="1536" y="1163" text-anchor="end" class="small-label">PENSIEVE / v1.0.0</text>
+</svg>
