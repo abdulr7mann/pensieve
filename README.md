@@ -80,7 +80,7 @@ git clone https://github.com/abdulr7mann/pensieve.git && cd pensieve
 
 Agent-native: `npx skills add abdulr7mann/pensieve` drops the skill into any skills-compatible agent. That installs the markdown only, so run the installer above for the SDK, toolbox, and hooks.
 
-Uninstalling is the exact inverse: `./uninstall.sh` removes the home, skill symlinks, hooks, and PATH lines. It only deletes what install.sh created (a dev skill you added yourself survives), and it backs up the engagement registry before touching anything.
+Uninstalling is the exact inverse: `./uninstall.sh` sweeps both runtimes by default (every Hermes profile plus the Claude Code home), removing the home, skill symlinks, hooks, settings hook entries, and PATH lines. It only deletes what install.sh created: a dev skill you added yourself survives, and foreign hooks and settings entries stay. The registry, configs, and settings are backed up before anything is touched, `--legacy-strike` also clears STRIKE-era leftovers, and `--dry-run` prints every action first. Narrow the sweep with `--claude`, `--hermes`, or `--profile <name>`.
 
 The installer auto-detects your runtime (the `claude` or `hermes` CLI on your `PATH`), or force one with a flag:
 
