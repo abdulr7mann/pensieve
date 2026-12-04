@@ -345,13 +345,26 @@ test('report.verify CLI: a severity divergence FAILS (brief 1.6)', () => {
 });
 
 // v0.6 03-01 (VIZ-04 / brief 3.4): unlinked-evidence warning on evidence.put
-test('evidence.put without --finding_id warns (data.warnings); with it, no warning', () => {
+// REACH-06 (v1.1): the warning is PHASE-GATED — quiet before testing (recon
+// evidence has no findings to trace to yet), live from testing onward.
+test('evidence.put without --finding_id: quiet pre-testing, warns from testing, linked stays clean', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pensieve-cli-evwarn-'));
   const env = { PENSIEVE_HOME: path.join(cwd, 'pensieve-home') };
   const dir = run(['init', '--client', 'Acme', '--target', 'api.acme.com', '--cwd', cwd], { env }).data.path;
   const src = path.join(cwd, 'capture.txt');
   fs.writeFileSync(src, 'HTTP/1.1 200 OK\nproof\n');
 
+  // early phase (initialized): recon evidence cannot trace to findings that
+  // do not exist yet — no unlinked warning
+  const early = run(['evidence.put', '--engagement', dir, src], { env });
+  assert.equal(early.ok, true, JSON.stringify(early));
+  assert.deepEqual(early.data.warnings, [], 'pre-testing unlinked put is quiet (REACH-06)');
+
+  // bump the ladder: from testing the convention warning applies
+  const stateFile = path.join(dir, 'STATE.md');
+  fs.writeFileSync(stateFile, fs.readFileSync(stateFile, 'utf8').replace(/^status: initialized$/m, 'status: testing'));
+
+  fs.writeFileSync(src, 'HTTP/1.1 200 OK\nproof v2\n');
   const unlinked = run(['evidence.put', '--engagement', dir, src], { env });
   assert.equal(unlinked.ok, true, JSON.stringify(unlinked));
   assert.ok(Array.isArray(unlinked.data.warnings), 'unlinked put must carry data.warnings');
@@ -361,7 +374,7 @@ test('evidence.put without --finding_id warns (data.warnings); with it, no warni
   // the store itself still succeeds — the warning is a convention, not a gate
   assert.match(unlinked.data.id, /^E-[0-9a-f]{8}$/);
 
-  fs.writeFileSync(src, 'HTTP/1.1 200 OK\nproof v2\n');
+  fs.writeFileSync(src, 'HTTP/1.1 200 OK\nproof v3\n');
   const linked = run(['evidence.put', '--engagement', dir, src, '--finding_id', 'F-001'], { env });
   assert.equal(linked.ok, true, JSON.stringify(linked));
   assert.deepEqual(linked.data.warnings, [], 'linked put carries no warnings');

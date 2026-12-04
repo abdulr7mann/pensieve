@@ -40,14 +40,18 @@ const YOLO_PREAUTHORIZED_BY = 'owner-yolo-preauthorized';
  */
 function artifactPath(engagementDir, artifact) {
   if (typeof artifact !== 'string' || !artifact.trim()) {
-    return { error: 'approve requires an artifact: scope | plan:<id> | report' };
+    return { error: 'approve requires an artifact: scope | liveness | plan:<id> | report' };
   }
   const a = artifact.trim();
   if (a === 'scope') return { file: paths.scopeFile(engagementDir) };
+  // REACH-02 (v1.1): the unreachable-override checkpoint — the human records
+  // the decision to continue past an unreachable liveness verdict ON the
+  // verdict artifact itself (recon/LIVENESS.md).
+  if (a === 'liveness') return { file: path.join(paths.reconDir(engagementDir), 'LIVENESS.md') };
   if (a === 'report') return { file: path.join(paths.reportDir(engagementDir), 'REPORT.md') };
   const m = /^plan:([A-Za-z0-9-]+)$/.exec(a);
   if (m) return { file: path.join(paths.plansDir(engagementDir), `PLAN-${m[1]}.md`) };
-  return { error: `unsupported artifact: ${a} (expected scope, plan:<id>, or report)` };
+  return { error: `unsupported artifact: ${a} (expected scope, liveness, plan:<id>, or report)` };
 }
 
 /**

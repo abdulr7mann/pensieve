@@ -8,6 +8,14 @@ description: Gated engagement close-out — stack down, retrospective, registry,
 1. Gate: `pensieve-sdk engagement.close --engagement <dir>` refuses unless
    status is delivered|retesting AND the evidence chain verifies — a broken
    ledger means the engagement is not done, whatever the calendar says.
+   REACH-03 (v1.1) — early close: `--reason unreachable|withdrawn|owner-abort
+   --by <name> --note <why>` closes from ANY status (owner-gated, the
+   risk_accepted precedent; the `unreachable` reason additionally requires a
+   recon/LIVENESS.md verdict from `scope.liveness` whose evidence ids
+   verify — no closing "unreachable" without the probe record). The default
+   (no --reason) keeps the delivered|retesting gate byte-identical, and the
+   registry + STATE.md carry close_reason so closed-unreachable is
+   distinguishable from closed-complete.
 2. The sdk brings the stack down (idempotent), writes
    RETROSPECTIVE.md (engagement root), stamps the registry, sets status
    closed.

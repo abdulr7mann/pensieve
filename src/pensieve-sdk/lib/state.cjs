@@ -257,17 +257,22 @@ function adaptiveDigest(engagementDir) {
 // and any future clear logic can never drift apart on the literal string.
 const ADAPTIVE_DIGEST_KEY = 'adaptive candidates awaiting approval';
 
-function setStatus(engagementDir, status) {
+function setStatus(engagementDir, status, opts = {}) {
   if (!STATUSES.includes(status)) throw new Error(`unknown status: ${status}`);
   const file = paths.stateFile(engagementDir);
-  const text = fs.readFileSync(file, 'utf8');
+  const text = fs.readFileSync(file, 'utf-8');
   const cur = fm.get(text, 'status');
   if (cur) {
     const curIdx = STATUSES.indexOf(cur);
     const nextIdx = STATUSES.indexOf(status);
     // idempotent set, exactly one step forward, or the close edge
-    // delivered -> closed (engagements that skip the retest lane, ADR-021)
-    const closeEdge = status === 'closed' && (cur === 'delivered' || cur === 'retesting');
+    // delivered -> closed (engagements that skip the retest lane, ADR-021).
+    // REACH-03 (v1.1): early close — close.cjs (the only caller passing
+    // closeReason) may close from ANY status with a non-completed reason;
+    // the public state.set-status path never passes it, so the ladder stays
+    // tight for everyone else.
+    const earlyClose = status === 'closed' && opts.closeReason && opts.closeReason !== 'completed';
+    const closeEdge = status === 'closed' && (cur === 'delivered' || cur === 'retesting' || earlyClose);
     // v0.6 01-03 (brief 1.5 / ADR-012): the white-box lane. validated-static
     // is reached from testing or validating (static-only verification), and exits
     // to reporting (one step forward, covered below). The dynamic lane
@@ -405,6 +410,9 @@ function setStatus(engagementDir, status) {
   let out = fm.set(text, 'status', status);
   out = fm.set(out, 'updated', new Date().toISOString());
   out = fm.set(out, 'next', NEXT_HINTS[status]);
+  if (status === 'closed' && opts.closeReason) {
+    out = fm.set(out, 'close_reason', opts.closeReason);
+  }
   // Phase 19 19-02 (SC4): clientlist progress rides the STATE.md digest when
   // the engagement carries an imported client checklist — answered counts per
   // tier, refreshed on every status write. Engagements without one keep the

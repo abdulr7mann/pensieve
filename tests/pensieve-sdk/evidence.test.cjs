@@ -345,6 +345,10 @@ test('VAULT-01 evidence: no vault file at all — the leak check stays silent (n
 
 test('VAULT-01 evidence: the vault warning coexists with the unlinked-evidence warning (both non-fatal)', () => {
   const { dir, env } = vaultEng();
+  // REACH-06 (v1.1): the unlinked half of the coexistence only fires from
+  // testing onward — put this fixture in a warning-bearing phase.
+  const stateFile = path.join(dir, 'STATE.md');
+  fs.writeFileSync(stateFile, fs.readFileSync(stateFile, 'utf8').replace(/^status: initialized$/m, 'status: testing'));
   const src = path.join(dir, 'probe3.txt'); fs.writeFileSync(src, 'unlinked probe\n');
   const r = runCliRaw(['evidence.put', '--engagement', dir, src,
     '--note', 'note mentioning svc_api_token again'], env);

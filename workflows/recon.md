@@ -31,6 +31,24 @@ artifacts (self-reports ≠ evidence).
    The `no_proxy` loopback exemption stays (toolbox-local tool chatter must not
    wedge on the proxy); the `i.` self-check is the belt-and-braces guard proving a
    scoped target never rides it.
+2b. REACH-01 (v1.1) — liveness before depth: run
+   `pensieve-sdk scope.liveness --engagement <dir>` right after the
+   self-check, BEFORE any deep probing. It probes every in-scope host
+   through the proxy, writes the raw exchanges to the evidence ledger, and
+   records the verdict in recon/LIVENESS.md. If the verdict is
+   `unreachable` (no in-scope host answered): STOP and present the
+   unreachable checkpoint through the runtime's built-in question form
+   (Hermes: `clarify`; Claude Code: `AskUserQuestion`):
+     - Amend target — guided SCOPE.md correction, env re-render, re-run liveness
+     - Close early — `pensieve-sdk engagement.close --engagement <dir>
+       --reason unreachable --by <name> --note <why>` (owner-gated; the
+       verdict's evidence ids must verify — no closing "unreachable"
+       without the probe record)
+     - Continue anyway — record the override:
+       `pensieve-sdk approve --engagement <dir> --artifact liveness --by <name>`
+   Probing past an unreachable verdict without the recorded override is a
+   contract violation — same class as "never test anyway" on a failed
+   containment self-check.
 3. Fingerprint the surface at recon start: as soon as the first in-scope
    responses arrive, record the build markers observed — server/build
    headers, cookie names, version strings — via `pensieve-sdk
@@ -55,4 +73,7 @@ success_criteria:
   - recon/SUMMARY.md exists; every claim cites an E-id or recon file
   - recon/FINGERPRINT.md exists with the observed build markers
   - target.recognize ran for every in-scope host; reused profiles named
+  - liveness ran before deep recon; an unreachable verdict surfaced the
+    checkpoint (amend / early close / recorded override) — never probed
+    past silently
   - zero out-of-scope proxy refusals unexplained

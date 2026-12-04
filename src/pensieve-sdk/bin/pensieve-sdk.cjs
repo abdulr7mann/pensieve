@@ -13,6 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const security = require('../lib/security.cjs');
 const scope = require('../lib/scope.cjs');
+const liveness = require('../lib/liveness.cjs');
 const fm = require('../lib/frontmatter.cjs');
 const config = require('../lib/config.cjs');
 const state = require('../lib/state.cjs');
@@ -103,6 +104,9 @@ function parseFields(pairs) {
 
 const ENGAGEMENT_COMMANDS = new Set([
   'scope.check', 'scope.check-command', 'scope.egress-conf', 'scope.set-box', 'scope.set-checklists', 'config.load',
+  // REACH-01 (v1.1): the contained reachability pre-check — engagement-scoped
+  // (reads SCOPE.md, probes through the engagement's own compose network).
+  'scope.liveness',
   'state.set-status', 'state.pause', 'state.resume', 'state.history', 'evidence.put', 'evidence.verify', 'evidence.verify-chain',
   'findings.add', 'findings.status', 'findings.list', 'findings.gate', 'findings.ingest', 'findings.attest-clean',
   'findings.retest-request', 'findings.retest-record', 'findings.update', 'report.compile', 'report.verify', 'report.pdf',
@@ -164,6 +168,11 @@ const STRICT_FLAG_VERBS = {
   'clientlist.export': ['engagement', 'slug', 'out'],
   'clientlist.status': ['engagement', 'slug'],
   'evidence.put': ['engagement', 'finding_id', 'note', 'screenshot', 'caption'],
+  // REACH-03 (v1.1): engagement.close joins the whitelist — a typo'd
+  // --reason/--by must refuse, not silently close the wrong way.
+  'engagement.close': ['engagement', 'note', 'reason', 'by'],
+  // REACH-01 (v1.1): liveness takes no flags beyond the engagement dir.
+  'scope.liveness': ['engagement'],
   // Phase 20 (EVID-01, plan 20-02): report.compile joins the whitelist —
   // --deliverable-dir must not be silently dropped on a typo.
   'report.compile': ['engagement', 'variant', 'deliverable-dir'],
@@ -293,6 +302,10 @@ const COMMANDS = {
     scope.check(readScopeFile(opts.engagement), positional[0]),
   'scope.check-command': ({ positional, opts }) =>
     scope.checkCommand(readScopeFile(opts.engagement), positional.join(' ')),
+  // REACH-01 (v1.1): contained reachability pre-check — probes every
+  // in-scope host through the engagement proxy, classifies the squid
+  // error ids, writes the ledger + the recon/LIVENESS.md verdict.
+  'scope.liveness': ({ opts }) => liveness.liveness(opts.engagement),
   'scope.egress-conf': ({ opts }) =>
     ({ conf: env.renderAllowlist(opts.engagement) }),
 
@@ -417,10 +430,19 @@ const COMMANDS = {
   // operator/agent links it (or confirms it backs an attest-clean verdict).
   'evidence.put': ({ positional, opts }) => {
     const rec = evidence.store(opts.engagement, positional[0], opts);
-    const warnings = opts.finding_id ? [] : [
+    // REACH-06 (v1.1): the unlinked-evidence warning is phase-gated — before
+    // testing there are no findings for recon evidence to trace to yet
+    // (the live walkthrough was warned on every recon artifact). Fail-open
+    // on an unreadable status: the warning is a convention, not a gate.
+    let warnUnlinked = true;
+    try {
+      warnUnlinked = ['testing', 'validating', 'validated-static', 'reporting', 'retesting']
+        .includes(state.readStatus(opts.engagement));
+    } catch { /* unreadable state — keep the warning */ }
+    const warnings = opts.finding_id ? [] : (warnUnlinked ? [
       `unlinked evidence: ${rec.id} stored without --finding_id — every artifact should trace to a finding `
       + '(re-cite it via findings.add --evidence, or link it at findings.retest-record / findings.attest-clean)',
-    ];
+    ] : []);
     // Phase 23 (VAULT-01): warn (stderr, non-fatal) when a vault KEY NAME leaks
     // into the note or the raw-file basename. Names the key only — the value
     // is never logged; the operator decides whether the evidence is safe.
@@ -545,7 +567,11 @@ const COMMANDS = {
     }
     return { checks: v.checks };
   },
-  'engagement.close': ({ opts }) => closeLib.close(opts.engagement, { note: opts.note || '' }),
+  'engagement.close': ({ opts }) => closeLib.close(opts.engagement, {
+    note: opts.note || '',
+    reason: opts.reason || 'completed',
+    by: opts.by || '',
+  }),
 
   // Phase 23 (VAULT-01): the credential vault verbs. vault.set reads the VALUE
   // FROM STDIN (never argv — values must not land in shell history or

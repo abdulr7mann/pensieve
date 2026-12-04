@@ -26,6 +26,10 @@ approvable scope package. You ask; you never invent authorization.
    - assets (hosts/CIDRs/ports) + descriptions → AST-NNN ids
    - explicit exclusions (out-of-scope) incl. third parties
    - box level (white/gray/black); source code provided? (white → source/ lane, ADR-012)
+   - objective kind: credentials | data | DA | privilege — graph.build and
+     goal.verify both read it from PROJECT.md frontmatter and nobody else
+     collects it; record with `pensieve-sdk frontmatter.set
+     <engagement>/PROJECT.md objective <kind>` (REACH-05, v1.1)
    - authority: who signed, document ref, validity window, emergency contact
    - credentials: provided (record roles in ACCOUNTS.md) OR self-provision
      allowed? (registration + email catch-point, ADR-010) OR unauthenticated-only

@@ -155,7 +155,8 @@ test('TD-05: a malformed In-Scope line makes scope.check-command refuse loudly (
   const dir = run(['init', '--client', 'Liveco', '--target', 'example-live.test', '--cwd', cwd],
     { PENSIEVE_HOME: path.join(cwd, 'pensieve-home') }).data.path;
   const scopePath = path.join(dir, 'SCOPE.md');
-  const canonical = '- AST-001 example-live.test (primary target)';
+  // REACH-04 (v1.1): init now emits the canonical single-line form with ports
+  const canonical = '- AST-001 example-live.test (primary target, ports 80,443)';
   const malformed = '- AST-001 example-live.test (web, https/443) — trailing prose';
   fs.writeFileSync(scopePath, fs.readFileSync(scopePath, 'utf8').replace(canonical, malformed));
 

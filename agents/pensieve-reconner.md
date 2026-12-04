@@ -24,6 +24,13 @@ targets are impossible by construction, but you still verify before touching.
 
 ## Protocol
 
+0. Liveness first (REACH-01, v1.1): run
+   `pensieve-sdk scope.liveness --engagement <dir>` after the containment
+   self-check and BEFORE deep probing. An unreachable verdict is not yours
+   to push past: surface it — the orchestrator presents the unreachable
+   checkpoint (amend target / close early / continue with
+   `approve --artifact liveness` recorded by the human). No recorded
+   override, no probing on.
 1. Passive (no target traffic): certificate transparency, public DNS records,
    search-engine/git dorking from the toolbox, client-provided docs/OpenAPI
    from research/ → recon/PASSIVE.md
@@ -53,6 +60,10 @@ targets are impossible by construction, but you still verify before touching.
 
 ## Rules
 
+- An unreachable liveness verdict is a checkpoint, not an obstacle: the
+  human decides (amend target / close early / recorded override via
+  `approve --artifact liveness`). Probing past it without the recorded
+  override is a contract violation.
 - Raw-socket scans (nmap -sS/masscan) are FORBIDDEN in-container (ROE §3);
   use proxied connect-based tooling.
 - Anything that looks in-scope-adjacent but is not in SCOPE.md → record it in

@@ -15,11 +15,28 @@ const state = require('./state.cjs');
 const fm = require('./frontmatter.cjs');
 const paths = require('./paths.cjs');
 
+/**
+ * REACH-04 (v1.1): the SCOPE.md asset line carries the HOST only (the
+ * scope parser rejects scheme-prefixed tokens). Accepts a URL, host[:port],
+ * or bare host and returns the hostname.
+ */
+function extractTargetHost(target) {
+  const t = String(target || '').trim();
+  try { return new URL(t).hostname || t; } catch { /* not a full URL */ }
+  const m = /^([A-Za-z0-9.-]+)(?::\d+)?/.exec(t);
+  return m ? m[1] : t;
+}
+
 function skeletons(id, client, target, methodology) {
   const today = new Date().toISOString().slice(0, 10);
+  // REACH-04 (v1.1): the skeleton asset line must be the CANONICAL parser
+  // form from day one — the ai-approve gate rejected the old scheme-prefixed
+  // skeleton line twice in the live walkthrough (2026-12-04). HOST only,
+  // single line, ports in the parenthetical.
+  const targetHostOnly = extractTargetHost(target);
   return {
     'PROJECT.md': `# ${id}\n\n- Client: ${client}\n- Primary target: ${target}\n- Methodology: ${methodology}\n- Created: ${today}\n\n_Engagement overview, objectives, constraints._\n`,
-    'SCOPE.md': `# Scope — ${id}\n\n## In Scope\n\n- AST-001 ${target} (primary target)\n\n## Out of Scope\n\n- _to be confirmed at /pensieve-scope checkpoint_\n`,
+    'SCOPE.md': `# Scope — ${id}\n\n## In Scope\n\n- AST-001 ${targetHostOnly} (primary target, ports 80,443)\n\n## Out of Scope\n\n- _to be confirmed at /pensieve-scope checkpoint_\n`,
     'ROE.md': `# Rules of Engagement — ${id}\n\n_Authorization reference, allowed techniques, blackout windows, emergency contacts._\n\n## Layer notes (from spike 001)\n\nThe scope-guard hook sees command text only; redirects/CNAME chains are\nenforced at the network layer (squid sees the real destination).\nRaw-socket scanning lanes are deferred (M2); web/API tooling runs proxied.\n`,
     'STATE.md': fm.stringify({ status: 'initialized', engagement: id, methodology, updated: today },
       `\n## Phase Notes\n\n_engagement initialized; awaiting /pensieve-scope_\n`),
