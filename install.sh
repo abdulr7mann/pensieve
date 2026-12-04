@@ -424,3 +424,5 @@ else
   echo "   cd an-engagement-directory && claude"
   echo "   /pensieve-new-engagement   (start an engagement)"
 fi
+echo ""
+echo "   to uninstall: ./uninstall.sh   (inverse of everything above)"
