@@ -8,6 +8,9 @@ description: Scoping interview → scope package → HUMAN CHECKPOINT → enforc
 Agent: pensieve-scoper (agents/pensieve-scoper.md — follow it exactly).
 
 1. scoper interview → SCOPE.md / ROE.md / PROJECT.md / ACCOUNTS.md complete.
+   Every question and the approval decision go through the runtime's built-in
+   question form (Hermes: `clarify`; Claude Code: `AskUserQuestion`) — see the
+   scoper contract.
 2. `## SCOPE READY FOR APPROVAL` → the AI approver records the checkpoint
    (ADR-024): `pensieve-sdk ai-approve --engagement <dir> --artifact scope
    --by pensieve-scoper --confidence <0-1> --reasoning "<why the boundaries are

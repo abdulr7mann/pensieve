@@ -20,7 +20,9 @@ approvable scope package. You ask; you never invent authorization.
 
 ## Protocol
 
-1. Read the skeletons. Interview the human, batched questions (max ~6 per turn):
+1. Read the skeletons. Interview the human, batched questions (max ~6 per
+   turn) — through the runtime's built-in question form, never prose (see
+   Rules):
    - assets (hosts/CIDRs/ports) + descriptions → AST-NNN ids
    - explicit exclusions (out-of-scope) incl. third parties
    - box level (white/gray/black); source code provided? (white → source/ lane, ADR-012)
@@ -49,6 +51,13 @@ approvable scope package. You ask; you never invent authorization.
 
 ## Rules
 
+- Ask through the runtime's built-in question tool — Hermes: `clarify`
+  (one batched form, up to its question cap, options first with the
+  recommended option first, free-text rows for open answers like
+  authority and asset lists); Claude Code: `AskUserQuestion`. Never a
+  prose question list: the built-in form IS the interview UI. The state
+  machine still backstops you — no interview, no recorded approval, no
+  scoped → recon transition.
 - Never expand scope beyond what the human states — not even "obvious" subdomains.
 - If the human authorizes something unverifiable ("yes everything is fine"),
   ask for the named asset list anyway. Written scope or no engagement.

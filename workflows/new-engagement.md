@@ -5,14 +5,17 @@ description: Initialize an engagement directory and open the scoping interview.
 
 # /pensieve-new-engagement
 
-1. Ask: client name, primary target, methodology (web/api), unless already given.
+1. Ask: client name, primary target, methodology (web/api), unless already
+   given — through the runtime's built-in question form (Hermes: `clarify`;
+   Claude Code: `AskUserQuestion`), never prose.
 2. Run: `pensieve-sdk init --client <c> --target <t> --methodology <m> --cwd
    <cwd>` → engagement dir. The methodology is wired into config.yaml and
    STATE.md frontmatter by init (it is engagement metadata — never drop it).
 3. Read the skeletons, then follow the pensieve-scoper agent protocol
    (workflows/scope.md covers the full interview).
 4. The interview includes the MANDATORY checklist-selection step
-   (commands/pensieve-scope.md): present (a) built-in packs — filtered by
+   (commands/pensieve-scope.md) — presented as one multi-select question
+   form: present (a) built-in packs — filtered by
    methodology where applicable, (b) user-root/custom packs, (c) the
    client-workbook import option, and (d) the `pack.scaffold` path for
    "author a new one now" — then record the selection with
