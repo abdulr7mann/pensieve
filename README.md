@@ -74,7 +74,7 @@ The one-liner — it asks which agent(s) you run (Hermes, Claude Code, Codex, Op
 npx @abdulr7man/pensieve
 ```
 
-Flags when you do not want the picker: `--hermes --claude --codex --opencode --cursor --gemini`, or `--all` for every runtime detected. Scope with `-g/--global` (default) or `-l/--local` (this project's config only), and `--profile <name>` to install into a specific Hermes profile.
+Flags when you do not want the picker: `--hermes --claude --codex --opencode --cursor --gemini`, or `--all` for every runtime detected. Scope with `-g/--global` (default) or `-l/--local` (this project's config only). For Hermes profiles: the installer ASKS which home(s) to wire — the default home, specific profiles, or all detected (your sessions run a profile; wiring only the default home is how `/pensieve-*` commands go missing). Pin it with `--profile <name>` or `--all-profiles`.
 
 Markdown-only side path: `npx skills add abdulr7mann/pensieve` drops the skill into any skills-compatible agent — markdown only, no SDK, toolbox, or hooks; run the installer above for those.
 

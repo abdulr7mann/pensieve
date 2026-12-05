@@ -69,6 +69,88 @@ function parseRuntimeInput(answer, entries) {
   return selected;                                    // [] = invalid → caller re-asks
 }
 
+// ---- NPX-05b (v1.2.5): the Hermes HOMES picker ----------------------------
+// Found live by the owner: the installer wired the DEFAULT home while every
+// real session ran a PROFILE (~/.hermes/profiles/<name>) — /pen showed
+// nothing. When hermes is chosen and profiles exist, we now ASK which
+// home(s) — same GSD-parity shape as the runtime picker: numbered options,
+// "All detected" default, multi-select, re-ask on invalid.
+
+/** Detect Hermes homes: the default home + every profile with a config.yaml. */
+function hermesHomes(HOME) {
+  const base = path.join(HOME, '.hermes');
+  const profilesDir = path.join(base, 'profiles');
+  const profiles = [];
+  if (fs.existsSync(profilesDir)) {
+    for (const name of fs.readdirSync(profilesDir)) {
+      if (fs.existsSync(path.join(profilesDir, name, 'config.yaml'))) profiles.push(name);
+    }
+  }
+  return { hasDefault: fs.existsSync(path.join(base, 'config.yaml')), profiles };
+}
+
+function homesTargets(homes) {
+  return [...(homes.hasDefault ? ['default'] : []), ...homes.profiles];
+}
+
+function buildHomesPromptText(homes) {
+  const all = homesTargets(homes);
+  const lines = ['', '  Which Hermes home(s) — your profiles — should get the wiring?', ''];
+  let i = 0;
+  if (homes.hasDefault) lines.push(`    ${++i}) Default home   [detected]  ~/.hermes`);
+  for (const p of homes.profiles) lines.push(`    ${++i}) Profile: ${p}`);
+  lines.push(`    ${i + 1}) All detected (${all.join(', ')})`);
+  lines.push('');
+  lines.push('    Select multiple: 1,2 or 1 2');
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Pure parser: '1' → default, '2' → profile, '1,2', 'a'/enter → all, profile NAME also accepted. */
+function parseHomesInput(answer, homes) {
+  const all = homesTargets(homes);
+  const allOption = String(all.length + 1);
+  const input = (answer == null ? '' : String(answer)).trim();
+  if (!input) return all;
+  const choices = input.split(/[\s,]+/).filter(Boolean);
+  if (choices.includes(allOption) || input.toLowerCase() === 'all') return all;
+  const selected = [];
+  for (const c of choices) {
+    const n = parseInt(c, 10);
+    if (Number.isInteger(n) && n >= 1 && n <= all.length) {
+      const t = all[n - 1];
+      if (!selected.includes(t)) selected.push(t);
+    } else if (homes.profiles.includes(c) && !selected.includes(c)) {
+      selected.push(c);
+    }
+  }
+  return selected;                                    // [] = invalid → caller re-asks
+}
+
+/** Interactive homes picker; silent ['default'] when no profiles exist. */
+async function pickHermesHomes(HOME) {
+  const homes = hermesHomes(HOME);
+  if (!homes.profiles.length) return ['default'];
+  console.log(buildHomesPromptText(homes));
+  if (!process.stdin.isTTY) {
+    console.log('  no TTY — wiring every DETECTED home (default + profiles; pass --profile <name> to pin)\n');
+    return homesTargets(homes);
+  }
+  for (;;) {
+    const answer = await new Promise((resolve) => {
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      let answered = false;
+      rl.on('close', () => {
+        if (!answered) { answered = true; console.log('\n  Installation cancelled\n'); process.exit(0); }
+      });
+      rl.question(`  Choice [all detected]: `, (a) => { answered = true; rl.close(); resolve(a); });
+    });
+    const picks = parseHomesInput(answer, homes);
+    if (picks.length) return picks;
+    console.log('  no valid selection — try 1, 1,2, a profile name, or the All option');
+  }
+}
+
 function parseArgs(argv) {
   const o = { runtimes: [], profile: '', local: false, uninstall: false, dryRun: false, home: '', help: false };
   for (let i = 0; i < argv.length; i++) {
@@ -76,6 +158,7 @@ function parseArgs(argv) {
     if (a === '--hermes' || a === '--claude' || a === '--codex' || a === '--opencode' || a === '--cursor' || a === '--gemini') {
       o.runtimes.push(a.slice(2));
     } else if (a === '--all') o.all = true;
+    else if (a === '--all-profiles') o.allProfiles = true;
     else if (a === '-g' || a === '--global') o.local = false;
     else if (a === '-l' || a === '--local') o.local = true;
     else if (a === '-u' || a === '--uninstall') o.uninstall = true;
@@ -106,7 +189,8 @@ Runtime (interactive picker when omitted; --all = all detected):
   --all       every runtime detected on this machine
 
 Scope:   -g/--global (default) | -l/--local (this project's ./.hermes / ./.claude)
-Hermes:  --profile <name>   install into that profile (never defaulted)
+Hermes:  --profile <name>   install into that profile — or pick interactively
+         --all-profiles     every detected Hermes home (default + profiles)
 Other:   -u/--uninstall | --legacy-strike | --purge-image | --no-backup
          --dry-run | --home <dir> | -h/--help
 
@@ -170,6 +254,19 @@ async function main() {
   }
   console.log(`  runtimes: ${runtimes.join(', ')}    scope: ${opts.local ? 'local' : 'global'}    home: ${HOME}\n`);
 
+  // NPX-05b (v1.2.5): which Hermes home(s)? Default home only when there are
+  // no profiles; --profile pins one; --all-profiles takes every detected
+  // home; otherwise ASK (GSD-parity picker, "All detected" default).
+  let hermesTargets = ['default'];
+  if (runtimes.includes('hermes') && !opts.local) {
+    if (opts.profile) hermesTargets = [opts.profile];
+    else if (opts.allProfiles) hermesTargets = homesTargets(hermesHomes(HOME));
+    else hermesTargets = await pickHermesHomes(HOME);
+  }
+  if (runtimes.includes('hermes') && hermesTargets.length > 1) {
+    console.log(`  hermes homes: ${hermesTargets.join(', ')}\n`);
+  }
+
   if (opts.dryRun) {
     console.log('  DRY: would preflight + build toolbox + write ~/.pensieve + wire the runtimes above');
     return;
@@ -184,8 +281,14 @@ async function main() {
   for (const id of runtimes) {
     try {
       if (id === 'hermes') {
-        const base = opts.local ? path.join(process.cwd(), '.hermes') : path.join(HOME, '.hermes');
-        results.push(wireHermes(HOME, { base, profile: opts.profile, skillsDir: shared.skillsDir, manifest, log: (m) => console.log('  ✔ ' + m) }));
+        for (const target of hermesTargets) {
+          const wiring = target === 'default'
+            ? { base: opts.local ? path.join(process.cwd(), '.hermes') : path.join(HOME, '.hermes') }
+            : { profile: target };
+          results.push(wireHermes(HOME, {
+            ...wiring, skillsDir: shared.skillsDir, manifest, log: (m) => console.log('  ✔ ' + m),
+          }));
+        }
       } else if (id === 'claude') {
         results.push(wireClaude(HOME, { skillsDir: shared.skillsDir, manifest, log: (m) => console.log('  ✔ ' + m) }));
       } else {
@@ -205,5 +308,5 @@ async function main() {
   console.log('     to uninstall: npx @abdulr7man/pensieve --uninstall\n');
 }
 
-module.exports = { main, parseArgs, pickRuntimes, buildRuntimePromptText, parseRuntimeInput, runtimeEntries, VERSION };
+module.exports = { main, parseArgs, pickRuntimes, buildRuntimePromptText, parseRuntimeInput, runtimeEntries, hermesHomes, homesTargets, buildHomesPromptText, parseHomesInput, pickHermesHomes, VERSION };
 if (require.main === module) main();
