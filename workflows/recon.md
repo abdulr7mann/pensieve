@@ -46,6 +46,14 @@ artifacts (self-reports ≠ evidence).
        without the probe record)
      - Continue anyway — record the override:
        `pensieve-sdk approve --engagement <dir> --artifact liveness --by <name>`
+   NPX-05 (v1.2) — autonomy: autonomous mode does NOT present this form to
+   the human. The agent decides and records: close early with
+   `--reason unreachable --by autonomous-mode --note "unreachable under
+   autonomous mode"` (the evidence-id verification requirement is
+   UNCHANGED — the probe record is a mechanical gate, not a checkpoint),
+   or continue if the engagement has other live assets. The decision and
+   its provenance land in the close registry / LIVENESS.md either way;
+   a WAF hard-stop or account gap is a blocker and still surfaces.
    Probing past an unreachable verdict without the recorded override is a
    contract violation — same class as "never test anyway" on a failed
    containment self-check.

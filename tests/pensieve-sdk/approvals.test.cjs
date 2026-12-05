@@ -47,11 +47,15 @@ function setup() {
   );
   write(
     'SCOPE.md',
-    '---\nname: "scratch-scope"\n---\n\n# Scope\n\nOut of scope: production data.\n'
+    '---\nname: "scratch-scope"\n---\n\n# Scope\n\n## In Scope\n\n- AST-001 target.example.com (primary target, scratch fixture, ports 443)\n\nOut of scope: production data.\n'
   );
+  // NPX-05 (v1.2): autonomous-mode auto-record runs the guardrails — a clean
+  // ROE.md is part of every guardrail-clean fixture now (real engagements
+  // always have one at scope time; the scoper writes it).
+  write('ROE.md', '---\nname: "scratch-roe"\n---\n\n# ROE\n\nAuthorization: test-fixture authorization.\n');
   // config.yaml is the engagement config source of truth (lib/config.cjs);
-  // autonomy is an ADR-009 dial read from here, never from STATE.md.
-  write('config.yaml', 'autonomy: interactive\n');
+  // autonomy is the NPX-05 dial read from here, never from STATE.md.
+  write('config.yaml', 'autonomy: supervised\n');
   write(
     'report/REPORT.md',
     '---\ntitle: "Scratch report"\n---\n\n# Report\n\nNo findings.\n'
@@ -269,33 +273,38 @@ test('approvalGate returns ok:false with errors when scope is NOT approved', () 
 });
 
 /* --------------------------------------------------------------------- */
-test('autoApproveScope: yolo auto-approves scope, but not report or plans', () => {
+test('autoApproveScope: autonomous auto-approves scope (guardrails clean), but not report or plans', () => {
   const f = setup();
-  // Write yolo autonomy into config.yaml (the real config source of truth).
-  f.setAutonomy('yolo');
+  f.write('plans/PLAN-001.md', '---\nname: "Plan 001"\n---\n\n# Plan 001\n');
+  // Write autonomous autonomy into config.yaml (the real config source of truth).
+  f.setAutonomy('autonomous');
 
   const r = approvals.autoApproveScope(f.dir);
   assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.auto_approved, true);
   assert.strictEqual(approvals.isApproved(f.dir, 'scope'), true);
-  assert.strictEqual(approvals.isApproved(f.dir, 'report'), false, 'yolo auto-approves scope only');
+  assert.strictEqual(r.data.approved_by, approvals.AUTONOMOUS_MODE_BY, 'NPX-05 provenance: approved_by autonomous-mode');
+  assert.strictEqual(approvals.isApproved(f.dir, 'report'), false, 'autoApproveScope covers scope only');
+  assert.strictEqual(approvals.isApproved(f.dir, 'plan:001'), false, 'plans are covered by autoApprovePlans, not this verb');
 });
 
-test('autoApproveScope: non-yolo does NOT auto-approve', () => {
+test('autoApproveScope: non-autonomous does NOT auto-approve', () => {
   const f = setup();
-  // config.yaml already has autonomy: interactive from setup.
+  // config.yaml already has autonomy: supervised from setup.
   const r = approvals.autoApproveScope(f.dir);
   assert.strictEqual(r.ok, true, 'autoApproveScope itself is idempotent (no-op)');
-  assert.strictEqual(approvals.isApproved(f.dir, 'scope'), false, 'non-yolo must not auto-approve');
+  assert.strictEqual(approvals.isApproved(f.dir, 'scope'), false, 'non-autonomous must not auto-approve');
 });
 
 /* --------------------------------------------------------------------- */
-test('autoApproveScope reads autonomy from config.yaml, not STATE.md', () => {
+test('autoApproveScope reads autonomy from config.yaml, not STATE.md; legacy yolo aliases to autonomous', () => {
   const f = setup();
-  // config.yaml is the source of truth for autonomy.
-  // Override with yolo.
+  // config.yaml is the source of truth for autonomy. 'yolo' is the pre-v1.2
+  // vocabulary — config.load read-side aliases it to autonomous (NPX-05).
   f.setAutonomy('yolo');
   const r = approvals.autoApproveScope(f.dir);
   assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.autonomy, 'autonomous', 'legacy yolo is read as autonomous');
   assert.strictEqual(approvals.isApproved(f.dir, 'scope'), true);
 });
 
@@ -340,12 +349,12 @@ test('report approval gate refuses without report approval', () => {
 });
 
 /* --------------------------------------------------------------------- */
-/* yolo auto-approval: within-scope only. Report and plan approvals stay
-   explicit even under yolo. These are the hard-stop guarantees from ADR-009.
+/* autonomous auto-approval: recorded with provenance, guardrail-gated.
+   These are the NPX-05 hard-stop guarantees.
  */
-test('under yolo, autoApproveScope only marks scope approved', () => {
+test('under autonomous, autoApproveScope only marks scope approved', () => {
   const f = setup();
-  f.setAutonomy('yolo');
+  f.setAutonomy('autonomous');
 
   const r = approvals.autoApproveScope(f.dir);
   assert.strictEqual(r.ok, true);
@@ -364,7 +373,7 @@ test('under yolo, autoApproveScope only marks scope approved', () => {
 
 function scopeDir(assetLine) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pensieve-approvals-lb-'));
-  fs.writeFileSync(path.join(dir, 'config.yaml'), 'autonomy: interactive\n');
+  fs.writeFileSync(path.join(dir, 'config.yaml'), 'autonomy: supervised\n');
   fs.writeFileSync(path.join(dir, 'SCOPE.md'),
     '---\nname: "scope"\n---\n\n# Scope\n\n## In Scope\n\n- AST-001 ' + assetLine + ' (primary target)\n');
   return dir;

@@ -309,13 +309,15 @@ function setStatus(engagementDir, status, opts = {}) {
         );
       }
     }
-    // Scope is finalized here: yolo engagements RECORD their pre-authorization
-    // (approved_by: owner-yolo-preauthorized). No-op for other dials and when
-    // SCOPE.md does not exist yet — the recon boundary below re-checks.
+    // Scope is finalized here: autonomous-mode engagements RECORD their
+    // pre-authorization (approved_by: autonomous-mode; pre-v1.2 'yolo'
+    // read-side aliases to it). No-op for other levels and when SCOPE.md
+    // does not exist yet — the recon boundary below re-checks.
     approvals.autoApproveScope(engagementDir);
   }
   if (status === 'recon' && cur === 'scoped') {
-    // yolo: the pre-authorization is recorded now if it was not at scope time.
+    // autonomous-mode: the pre-authorization is recorded now if it was not at
+    // scope time (guardrail failures refuse — the gate below then surfaces).
     approvals.autoApproveScope(engagementDir);
     if (!approvals.isApproved(engagementDir, 'scope')) {
       throw new Error(
@@ -370,6 +372,11 @@ function setStatus(engagementDir, status, opts = {}) {
     }
   }
   if (status === 'testing' && cur === 'planned') {
+    // NPX-05 (v1.2): autonomous mode records the plan checkpoints here
+    // (approved_by autonomous-mode; guardrail failures refuse and the gate
+    // below surfaces them). semi-autonomous is a no-op — its plans go
+    // through ai-approve, scope/report stay human; supervised unchanged.
+    approvals.autoApprovePlans(engagementDir);
     const pending = approvals.unapprovedPlans(engagementDir);
     if (pending.length) {
       throw new Error(
@@ -384,6 +391,11 @@ function setStatus(engagementDir, status, opts = {}) {
     // out of the module-load path of every other state consumer.
     const findingsLib = require('./findings.cjs');
     const reportLib = require('./report.cjs');
+    // NPX-05 (v1.2): autonomous mode records the report checkpoint — but the
+    // mechanical gates below still have their say: the record is refused when
+    // the report file is missing or a guardrail is failing, and report.verify
+    // / the findings gate are NOT bypassed by it.
+    approvals.autoApproveReport(engagementDir);
     const errors = [];
     const g = findingsLib.gate(engagementDir);
     if (!g.report_ready) {

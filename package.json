@@ -1,0 +1,41 @@
+{
+  "name": "@abdulr7mann/pensieve",
+  "version": "1.2.0",
+  "description": "AI agents run penetration tests. PENSIEVE keeps them in scope and makes them prove what they claim.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdulr7mann/pensieve.git"
+  },
+  "author": "abdulr7man",
+  "bin": {
+    "pensieve": "bin/pensieve-installer.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin/pensieve-installer.cjs",
+    "bin/pensieve",
+    "src/installer/",
+    "src/pensieve-sdk/bin/",
+    "src/pensieve-sdk/lib/",
+    "src/pensieve-sdk/package.json",
+    "skills/",
+    "commands/",
+    "agents/",
+    "workflows/",
+    "packs/",
+    "prompts/",
+    "reference/",
+    "templates/",
+    "runtimes/hermes/hooks/",
+    "docker/",
+    "VERSION",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test 'tests/pensieve-sdk/**/*.test.cjs' 'tests/installer/**/*.test.cjs'"
+  }
+}

@@ -35,17 +35,7 @@ Every engagement starts by recording who authorized it in `SCOPE.md` and `ROE.md
 
 One command per phase. The gates are real: register a finding without an independent validation record and validation refuses it, naming what's missing.
 
-**Run it with Hermes.** Most users already have an agent. Paste this into your Hermes session and let it do the rest:
-
-```
-Install PENSIEVE from https://github.com/abdulr7mann/pensieve —
-clone it, run ./install.sh --hermes, then start an engagement
-against https://your-target.example.com and walk me through scoping.
-```
-
-Hermes runs the installer, which wires the `pensieve` skill and every `/pensieve-*` command into its profile, then drives the engagement loop below. It pauses at every human checkpoint for your approval.
-
-**Run it with Claude Code**, from a fresh working directory:
+Install once (below), then run `/pensieve-new-engagement` in your agent session. Hermes: start it anywhere and run the command — the scoping interview and every checkpoint come through the built-in question form. Claude Code, from a fresh working directory:
 
 ```bash
 cd ~/engagements/acme-api     # a new, empty directory per engagement
@@ -54,6 +44,15 @@ claude                        # start Claude Code here, then inside the session:
 #   /pensieve-scope        ← you approve the written scope before anything runs
 #   /pensieve-recon … /pensieve-map … /pensieve-plan … /pensieve-test … /pensieve-report
 ```
+
+**Stay in the loop as much — or as little — as you want.** The scoping
+interview asks for the autonomy level, and it is a real dial, not prose:
+
+- `supervised` — every checkpoint (scope, plans, report) comes back to you. The default.
+- `semi-autonomous` — plan approvals are handled by the AI approver (guardrails + confidence floor); scope and report stay yours.
+- `autonomous` — full walk-away: you provide the scope, then nothing is asked. Checkpoints are auto-RECORDED with `approved_by: autonomous-mode` provenance — recorded, never skipped — while the mechanical gates (evidence chain, report verify, containment, liveness) and real blockers (missing credentials, WAF, unreachable target) still stop and surface. Autonomy is not silence.
+
+`pensieve-sdk scope.set-autonomy <level> --engagement <dir>` sets it directly.
 
 **Or watch the whole loop on a safe lab**, nothing of your own needed:
 
@@ -65,36 +64,53 @@ It runs init, scope, recon, map, plan, test, validate, report, retest, close. It
 
 ## Installation
 
-The one-liner (installs to `~/.pensieve` and keeps the repo at `~/.local/share/pensieve`, because the installed symlinks point into it):
+The one-liner — it asks which agent(s) you run (Hermes, Claude Code, Codex, OpenCode, Cursor, Gemini, or all detected) and wires each one: skills and `/pensieve-*` commands, the scope-guard and injection-scan hooks, and the config/settings surgery. Self-contained: the SDK and skills are COPIED into `~/.pensieve`, so nothing references the npx cache.
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/abdulr7mann/pensieve/main/install.sh | bash
+npx @abdulr7mann/pensieve
 ```
 
-Or clone it yourself:
+Flags when you do not want the picker: `--hermes --claude --codex --opencode --cursor --gemini`, or `--all` for every runtime detected. Scope with `-g/--global` (default) or `-l/--local` (this project's config only), and `--profile <name>` to install into a specific Hermes profile.
+
+Markdown-only side path: `npx skills add abdulr7mann/pensieve` drops the skill into any skills-compatible agent — markdown only, no SDK, toolbox, or hooks; run the installer above for those.
+
+From a git clone (contributors — same wiring, the scripts stay in the repo):
 
 ```bash
 git clone https://github.com/abdulr7mann/pensieve.git && cd pensieve
 ./install.sh
 ```
 
-Agent-native: `npx skills add abdulr7mann/pensieve` drops the skill into any skills-compatible agent. That installs the markdown only, so run the installer above for the SDK, toolbox, and hooks.
+## Uninstall
 
-Uninstalling is the exact inverse: `./uninstall.sh` sweeps both runtimes by default (every Hermes profile plus the Claude Code home), removing the home, skill symlinks, hooks, settings hook entries, and PATH lines. It only deletes what install.sh created: a dev skill you added yourself survives, and foreign hooks and settings entries stay. The registry, configs, and settings are backed up before anything is touched, `--legacy-strike` also clears STRIKE-era leftovers, and `--dry-run` prints every action first. Narrow the sweep with `--claude`, `--hermes`, or `--profile <name>`.
+The exact inverse, in the same tool:
+
+```bash
+npx @abdulr7mann/pensieve --uninstall
+```
+
+It sweeps both runtimes by default (every Hermes profile plus the Claude Code home), removing the home, skill symlinks, hooks, settings hook entries, and PATH lines. It only deletes what the installer recorded (an `INSTALL-MANIFEST.json` owns the removal list — plus the pre-manifest sweep for older installs): a dev skill you added yourself survives, and foreign hooks and settings entries stay. The registry, configs, and settings are backed up before anything is touched, `--legacy-strike` also clears STRIKE-era leftovers, and `--dry-run` prints every action first. Narrow the sweep with `--claude`, `--hermes`, or `--profile <name>`; `./uninstall.sh` from a clone does the same.
 
 The installer auto-detects your runtime (the `claude` or `hermes` CLI on your `PATH`), or force one with a flag:
 
 | Flag | Meaning |
 |---|---|
-| `--claude` | install for Claude Code (home: `~/.claude`) |
-| `--hermes` | install for Hermes (home: `~/.hermes`) |
+| `--claude` | install for Claude Code (full wiring; home: `~/.claude`) |
+| `--hermes` | install for Hermes (full wiring; home: `~/.hermes`) |
+| `--codex` | install for OpenAI Codex (markdown wiring; `~/.codex/prompts`) |
+| `--opencode` | install for OpenCode (markdown wiring; `~/.config/opencode/command`) |
+| `--cursor` | install for Cursor (markdown wiring; `~/.cursor/commands`) |
+| `--gemini` | install for Gemini CLI (TOML command wrappers; `~/.gemini/commands`) |
+| `--all` | every runtime detected on the machine |
 | `--global` | user-home install (default) |
 | `--local` | this project only (`./.claude` or `./.hermes`) |
 | `--profile <name>` | Hermes only: install into `<hermes-home>/profiles/<name>`; no default profile is assumed |
 
+Markdown wiring is honestly labeled: the thin runtimes get the commands and the shared `~/.pensieve` SDK but no runtime-layer guard hooks — containment stays enforced by the SDK and the toolbox network for every runtime.
+
 You need docker, Node.js ≥ 22, python3, and one runtime CLI. The contained `pensieve-toolbox:local` image builds automatically from your `pentest-toolbox:full` base image (`docker/Dockerfile.pensieve-toolbox`; bring your own base or edit the `FROM` line) and is reused on later runs. The installer is idempotent, backs up anything it touches, and puts `pensieve-sdk` on your `PATH` at `~/.pensieve/bin`.
 
-The scope-guard hook only enforces inside an engagement directory, so your normal shells are untouched. Manage the install any time with `node bin/pensieve status|update|uninstall --runtime <claude-code|hermes>`.
+The scope-guard hook only enforces inside an engagement directory, so your normal shells are untouched. Remove the whole install any time with `npx @abdulr7mann/pensieve --uninstall`.
 
 ## The engagement loop
 
@@ -138,7 +154,7 @@ Four design choices do the work. The full rationale is in [`docs/ARCHITECTURE.md
 
 | Path | What |
 |---|---|
-| `src/pensieve-sdk/` | the deterministic core: 33 lib modules, 93 CLI verbs, 942 tests (TDD) |
+| `src/pensieve-sdk/` | the deterministic core: 34 lib modules, 92 CLI verbs, 981 tests (TDD) |
 | `agents/` | 9 agent contracts (reconner, mapper, planner, tester, validator, reporter, roe-checker, scoper, code-auditor) |
 | `workflows/` | 14 `/pensieve-*` workflows with checkpoints and success criteria |
 | `packs/` | 10 methodology packs (OWASP WSTG, OWASP API, ASVS-L2, PTES, MASVS, CIS, AD, …) — see [`docs/PACK-FORMAT.md`](docs/PACK-FORMAT.md) |

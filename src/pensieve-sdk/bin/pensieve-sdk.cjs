@@ -104,6 +104,8 @@ function parseFields(pairs) {
 
 const ENGAGEMENT_COMMANDS = new Set([
   'scope.check', 'scope.check-command', 'scope.egress-conf', 'scope.set-box', 'scope.set-checklists', 'config.load',
+  // NPX-05 (v1.2): the autonomy dial recorder — scoping-interview answer.
+  'scope.set-autonomy',
   // REACH-01 (v1.1): the contained reachability pre-check — engagement-scoped
   // (reads SCOPE.md, probes through the engagement's own compose network).
   'scope.liveness',
@@ -352,6 +354,11 @@ const COMMANDS = {
       sourceWaiver: opts['source-waiver'] === true,
       credentialsWaiver: opts['credentials-waiver'],
     }),
+
+  // NPX-05 (v1.2): the autonomy dial recorder. Validated then written to
+  // config.yaml (the dial's source of truth — never STATE.md).
+  'scope.set-autonomy': ({ positional, opts }) =>
+    scope.recordAutonomy(opts.engagement, { level: positional[0] || opts.level }),
 
   // 32-01 / SCOP-01: the scoping interview's checklist-selection recorder.
   // VALIDATE-THEN-WRITE (see lib/scope.cjs setChecklists): every slug resolves

@@ -10,7 +10,13 @@ Agent: pensieve-scoper (agents/pensieve-scoper.md — follow it exactly).
 1. scoper interview → SCOPE.md / ROE.md / PROJECT.md / ACCOUNTS.md complete.
    Every question and the approval decision go through the runtime's built-in
    question form (Hermes: `clarify`; Claude Code: `AskUserQuestion`) — see the
-   scoper contract.
+   scoper contract. The interview now includes the autonomy question
+   (NPX-05): supervised (every checkpoint explicit) / semi-autonomous (plans
+   via the AI approver; scope + report human) / autonomous (full walk-away —
+   checkpoints auto-RECORDED with approved_by: autonomous-mode; mechanical
+   gates + blockers still stop). Record the answer with
+   `pensieve-sdk scope.set-autonomy <level> --engagement <dir>` (config.yaml
+   is the dial's source of truth).
 2. `## SCOPE READY FOR APPROVAL` → the AI approver records the checkpoint
    (ADR-024): `pensieve-sdk ai-approve --engagement <dir> --artifact scope
    --by pensieve-scoper --confidence <0-1> --reasoning "<why the boundaries are
@@ -20,6 +26,11 @@ Agent: pensieve-scoper (agents/pensieve-scoper.md — follow it exactly).
      CHECKPOINT**: HUMAN-NEEDED.md names the reason; the human reviews and
      records the checkpoint with `pensieve-sdk approve --engagement <dir>
      --artifact scope --by <name>`. Changes → scoper revises, re-present.
+   - autonomous mode: the human's interview answers ARE the scope decision;
+     the scope checkpoint is auto-RECORDED (approved_by autonomous-mode) at
+     the scoped → recon boundary — but a failing guardrail (open ROE
+     violation, account gap) still blocks and surfaces. Autonomy is not
+     silence.
 3. Once the checkpoint is recorded (ADR-023 — set-status refuses
    scoped → recon without it):
    - `pensieve-sdk state.set-status --engagement <dir> scoped`

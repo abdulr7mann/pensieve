@@ -20,10 +20,18 @@ const SCHEMA = {
   proxy: { def: 'http://egress:3128' },
   toolbox_image: { def: 'pensieve-toolbox:local' },
   report_language: { def: 'en' },
-  // ADR-009 autonomy dial — read by approvals.autoApproveScope (ADR-023):
-  // yolo pre-authorizes the SCOPE checkpoint only; boundary approvals are
-  // recorded, never skipped.
-  autonomy: { def: 'interactive', valid: ['interactive', 'semi', 'yolo'] },
+  // NPX-05 (v1.2): the autonomy dial, replacing the ADR-009 vocabulary
+  // (interactive|semi|yolo — read-side aliased in load()). supervised =
+  // every checkpoint is explicit (human or AI-approver) — the old default.
+  // semi-autonomous = plan approvals go through the AI approver
+  // (ai-approve); scope + report stay human. autonomous = FULL WALK-AWAY
+  // (owner decision 2026-12-04, reversing the old non-goal): scope + plans
+  // + report checkpoints are auto-RECORDED with provenance
+  // approved_by: autonomous-mode — recorded, never skipped — while
+  // mechanical gates (evidence chain, report.verify, containment,
+  // liveness, close reasons) and blockers (missing creds, WAF,
+  // unreachable) still stop and surface. Autonomy is not silence.
+  autonomy: { def: 'supervised', valid: ['supervised', 'semi-autonomous', 'autonomous'] },
   // ADR-024 AI-as-approver: the confidence floor for ai-approve. A verdict at
   // or above this is auto-accepted (inside the guardrails); below it the
   // checkpoint escalates to the human (HUMAN-NEEDED.md). Range 0..1; validated
@@ -80,6 +88,11 @@ function load(engagementDir) {
   const warnings = [];
   const file = paths.configFile(engagementDir);
 
+  // NPX-05 (v1.2): pre-v1.2 autonomy vocabulary, read-side aliased so old
+  // engagements load with the semantics their owner picked. yolo -> autonomous
+  // is an EXPANSION (full walk-away) — the warning says so, loudly.
+  const LEGACY_AUTONOMY = { interactive: 'supervised', semi: 'semi-autonomous', yolo: 'autonomous' };
+
   if (fs.existsSync(file)) {
     let parsed = {};
     try {
@@ -90,6 +103,16 @@ function load(engagementDir) {
     for (const [k, v] of Object.entries(parsed || {})) {
       if (!(k in SCHEMA)) { warnings.push(`unknown config key ignored: ${k}`); continue; }
       const s = SCHEMA[k];
+      if (k === 'autonomy' && v !== null && LEGACY_AUTONOMY[v]) {
+        const alias = LEGACY_AUTONOMY[v];
+        warnings.push(
+          `autonomy=${v} is the pre-v1.2 vocabulary — read as ${alias}`
+          + (v === 'yolo' ? ' (NOTE: autonomous is now FULL WALK-AWAY — plans AND report are auto-recorded, not scope-only)' : '')
+          + '; update config.yaml to supervised | semi-autonomous | autonomous'
+        );
+        cfg.autonomy = alias;
+        continue;
+      }
       // null is the legitimate "unset" sentinel (e.g. box def null = un-scoped
       // => gate blocks). Let it fall through to the default silently; only a
       // non-null value outside the valid list is a real invalid-value warning.

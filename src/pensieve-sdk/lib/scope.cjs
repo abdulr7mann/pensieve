@@ -412,6 +412,28 @@ function recordBox(engagementDir, { box, sourceWaiver, credentialsWaiver } = {})
   return { box, box_source_waiver: current.box_source_waiver, box_credentials_waiver: current.box_credentials_waiver };
 }
 
+// ---- NPX-05 (v1.2): the autonomy dial recorder ----
+//
+// The scoping interview's autonomy answer lands here, in config.yaml — the
+// dial's single source of truth (read by approvals.autoRecord* and the
+// state boundary gates). Levels: supervised (every checkpoint explicit),
+// semi-autonomous (plans via the AI approver; scope + report human),
+// autonomous (full walk-away — checkpoints auto-RECORDED with provenance
+// approved_by: autonomous-mode; mechanical gates + blockers still stop).
+const AUTONOMY_LEVELS = ['supervised', 'semi-autonomous', 'autonomous'];
+
+function recordAutonomy(engagementDir, { level } = {}) {
+  if (!AUTONOMY_LEVELS.includes(level)) {
+    throw new Error(`invalid autonomy level: ${level} (expected ${AUTONOMY_LEVELS.join('|')})`);
+  }
+  const file = paths.configFile(engagementDir);
+  const current = fs.existsSync(file) ? fm.parseYaml(fs.readFileSync(file, 'utf8')) : {};
+  current.autonomy = level;
+  const out = Object.entries(current).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n') + '\n';
+  fs.writeFileSync(file, out);
+  return { autonomy: level, levels: AUTONOMY_LEVELS };
+}
+
 // ---- 32-01 / SCOP-01: the scoping interview's checklist-selection recorder ----
 //
 // Which checklist(s) will this engagement run? The scoper answers that ONCE,
@@ -596,4 +618,4 @@ function setChecklists(engagementDir, { packs, clientWorkbook = null, packsRoot 
   return { ok: true, packs: selected, enabled_packs: enabled, clientlist: clInfo, scope: { file: scopePath } };
 }
 
-module.exports = { parse, check, checkCommand, extractHost, ipInCidr, isLocalhost, loopbackTargets, egressConf, recordBox, setChecklists, ScopeParseError };
+module.exports = { parse, check, checkCommand, extractHost, ipInCidr, isLocalhost, loopbackTargets, egressConf, recordBox, recordAutonomy, setChecklists, ScopeParseError };

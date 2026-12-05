@@ -23,3 +23,8 @@ jobs:
       - name: Run pensieve-sdk test suite
         working-directory: src/pensieve-sdk
         run: npm test
+
+      # v1.2: the npx installer's picker tests (pure functions; no docker,
+      # no network) run from the repo root alongside the SDK suite.
+      - name: Run installer picker tests
+        run: node --test 'tests/installer/**/*.test.cjs'

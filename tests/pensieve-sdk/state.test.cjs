@@ -318,10 +318,15 @@ function gateEng(status) {
   const eng = path.join(dir, 'gate-' + Math.random().toString(16).slice(2));
   fs.mkdirSync(eng, { recursive: true });
   fs.writeFileSync(path.join(eng, 'STATE.md'), `---\nstatus: ${status}\n---\n# State\n`);
-  fs.writeFileSync(path.join(eng, 'SCOPE.md'), '---\nname: "scope"\n---\n\n# Scope\n');
+  fs.writeFileSync(path.join(eng, 'SCOPE.md'),
+    '---\nname: "scope"\n---\n\n# Scope\n\n## In Scope\n\n- AST-001 target.example.com (primary target, fixture, ports 443)\n');
+  // NPX-05 (v1.2): autonomous-mode auto-record runs the guardrails, so the
+  // boundary fixtures carry a clean ROE.md (real engagements always do at
+  // scope time — the scoper writes it).
+  fs.writeFileSync(path.join(eng, 'ROE.md'), '---\nname: "roe"\n---\n\n# ROE\n\nAuthorization: fixture authorization.\n');
   // v0.6 05-02: box: black satisfies the BOX-02/03 gate so these scope-gate
   // fixtures still reach / pass the scoped -> recon boundary.
-  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: interactive\nbox: black\n');
+  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: supervised\nbox: black\n');
   return eng;
 }
 
@@ -341,14 +346,35 @@ test('ADR-023: scoped -> recon passes once the scope checkpoint is recorded', ()
   assert.equal(state.setStatus(eng, 'recon'), 'recon');
 });
 
-test('ADR-023/ADR-009: yolo RECORDS the scope pre-authorization instead of skipping the checkpoint', () => {
+test('ADR-023/NPX-05: autonomous RECORDS the scope pre-authorization instead of skipping the checkpoint', () => {
   const eng = gateEng('scoped');
-  // v0.6 05-02: this override replaces gateEng's config.yaml, so re-add box: black.
-  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: yolo\nbox: black\n');
-  assert.equal(state.setStatus(eng, 'recon'), 'recon', 'yolo passes the scope gate by recording, not skipping');
+  // NPX-05: this override replaces gateEng's config.yaml, so re-add box: black.
+  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: autonomous\nbox: black\n');
+  assert.equal(state.setStatus(eng, 'recon'), 'recon', 'autonomous passes the scope gate by recording, not skipping');
   const data = fm.parse(fs.readFileSync(path.join(eng, 'SCOPE.md'), 'utf8')).data;
   assert.equal(data.approved, true, 'the checkpoint exists as frontmatter');
-  assert.equal(data.approved_by, 'owner-yolo-preauthorized', 'the pre-authorization is attributed');
+  assert.equal(data.approved_by, 'autonomous-mode', 'NPX-05 provenance: approved_by autonomous-mode');
+});
+
+test('NPX-05: autonomous records plan checkpoints at the planned -> testing boundary', () => {
+  const eng = gateEng('planned');
+  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: autonomous\n');
+  fs.mkdirSync(path.join(eng, 'plans'), { recursive: true });
+  fs.writeFileSync(path.join(eng, 'plans', 'PLAN-001.md'), '---\nname: "Plan 001"\n---\n\n# Plan 001\n');
+  assert.equal(state.setStatus(eng, 'testing'), 'testing', 'plans auto-approved at the boundary, not skipped');
+  const data = fm.parse(fs.readFileSync(path.join(eng, 'plans', 'PLAN-001.md'), 'utf8')).data;
+  assert.equal(data.approved, true, 'the plan checkpoint exists as frontmatter');
+  assert.equal(data.approved_by, 'autonomous-mode', 'NPX-05 provenance');
+});
+
+test('NPX-05: semi-autonomous does NOT auto-record plans at the boundary (they go through ai-approve)', () => {
+  const eng = gateEng('planned');
+  fs.writeFileSync(path.join(eng, 'config.yaml'), 'autonomy: semi-autonomous\n');
+  fs.mkdirSync(path.join(eng, 'plans'), { recursive: true });
+  fs.writeFileSync(path.join(eng, 'plans', 'PLAN-001.md'), '---\nname: "Plan 001"\n---\n\n# Plan 001\n');
+  assert.throws(() => state.setStatus(eng, 'testing'), /plan:001/, 'semi-autonomous keeps the explicit plan checkpoint');
+  const data = fm.parse(fs.readFileSync(path.join(eng, 'plans', 'PLAN-001.md'), 'utf8')).data;
+  assert.equal(data.approved, undefined, 'nothing was recorded');
 });
 
 test('ADR-023: planned -> testing REFUSES while any plan is unapproved, naming the ids', () => {

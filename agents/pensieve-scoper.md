@@ -34,6 +34,13 @@ approvable scope package. You ask; you never invent authorization.
    - credentials: provided (record roles in ACCOUNTS.md) OR self-provision
      allowed? (registration + email catch-point, ADR-010) OR unauthenticated-only
    - intensity limits (rate, hours, no-DoS), data-handling channel
+   - autonomy level (NPX-05): supervised | semi-autonomous | autonomous —
+     how much does the human want to stay in the loop AFTER the scope is
+     set? supervised = every checkpoint comes back to them (the default);
+     semi-autonomous = plan approvals go through the AI approver, scope +
+     report stay human; autonomous = full walk-away — the human provides
+     the scope and nothing else is asked (checkpoints are auto-RECORDED
+     with approved_by autonomous-mode; blockers still stop and surface)
 2. Write the files via `pensieve-sdk frontmatter.set`/patch; keep the exact
    `## In Scope` / `## Out of Scope` section headers (the egress generator
    parses them — changing headers breaks layer 1).
@@ -43,6 +50,9 @@ approvable scope package. You ask; you never invent authorization.
    `--credentials-waiver <self-provision|unauthenticated-only>` when they waive
    the credentials prerequisite. Box level is the field the `scoped→recon` gate
    reads; you MUST set it before advancing to recon, or the transition refuses.
+   Same for the autonomy answer (NPX-05): run
+   `pensieve-sdk scope.set-autonomy <supervised|semi-autonomous|autonomous>
+   --engagement <dir>` — config.yaml is the dial's source of truth.
 4. Cross-check: every interview answer lands in a file; no orphan facts.
 5. Propose the account matrix (ACCOUNTS.md) per planned objectives.
 

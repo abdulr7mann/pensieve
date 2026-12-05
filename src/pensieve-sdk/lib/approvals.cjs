@@ -32,6 +32,11 @@ const config = require('./config.cjs');
 const scope = require('./scope.cjs');
 
 const YOLO_PREAUTHORIZED_BY = 'owner-yolo-preauthorized';
+// NPX-05 (v1.2): autonomous-mode provenance. Full walk-away means the
+// checkpoint is still RECORDED — with this name — so the audit trail always
+// shows WHICH mode approved what. The pre-v1.2 'yolo' vocabulary read-side
+// aliases to autonomous (config.cjs), so old engagements flow through here.
+const AUTONOMOUS_MODE_BY = 'autonomous-mode';
 
 /**
  * Resolve an artifact key to its file. Returns { file } or { error }.
@@ -172,23 +177,97 @@ function approvalGate(engagementDir) {
 }
 
 /**
- * autoApproveScope(dir) — ADR-009 dial interaction. autonomy: yolo
+ * autoRecord(dir, artifact) — NPX-05 (v1.2) autonomous-mode checkpoint
+ * recording. FULL WALK-AWAY, with the two things that keep it honest:
+ *
+ *  1. RECORDED, never skipped: approved_by autonomous-mode is written onto
+ *     the artifact, so every audit trail shows the mode that approved it.
+ *  2. BLOCKERS STILL STOP: any failed guardrail (account gap, ROE
+ *     violation/HUMAN NEEDED, hard-stop WAF alert) refuses the
+ *     auto-record — the boundary gate then refuses and the agent surfaces
+ *     it. A missing artifact file refuses too (the report must be compiled
+ *     before its checkpoint can exist). Autonomy is not silence.
+ *
+ * aiApprove's confidence floor does NOT apply here: the human chose
+ * walk-away; guardrails are the objective safety checks that remain.
+ */
+function autoRecord(engagementDir, artifact) {
+  const resolved = artifactPath(engagementDir, artifact);
+  if (resolved.error) return { ok: false, error: resolved.error, data: null };
+  if (!fs.existsSync(resolved.file)) {
+    return { ok: true, error: null, data: { artifact, auto_approved: false, blocked: ['artifact does not exist — write it before its checkpoint'] } };
+  }
+  const failed = guardrails(engagementDir).filter((g) => !g.ok);
+  if (failed.length) {
+    return {
+      ok: true, error: null,
+      data: { artifact, auto_approved: false, blocked: failed.map((g) => `${g.name}: ${g.reason}`) },
+    };
+  }
+  const r = approve(engagementDir, { artifact, by: AUTONOMOUS_MODE_BY });
+  if (!r.ok) return r;
+  return { ok: true, error: null, data: { ...r.data, auto_approved: true, autonomy: 'autonomous' } };
+}
+
+/**
+ * autoApproveScope(dir) — NPX-05: autonomy: autonomous (formerly yolo)
  * pre-authorizes WITHIN scope/payload limits, so the SCOPE checkpoint is
- * recorded automatically (by 'owner-yolo-preauthorized') — the approval is
- * RECORDED, never skipped, and it covers scope ONLY: plan/report approvals
- * stay explicit even under yolo. Non-yolo autonomy is a no-op. Idempotent.
+ * recorded automatically — RECORDED, never skipped, and refused when a
+ * guardrail is failing. Other levels are a no-op: supervised keeps the
+ * human checkpoint; semi-autonomous keeps scope human too (only plans go
+ * through the AI approver). Idempotent.
  *
  * autonomy is read from the engagement config (config.yaml via config.load),
  * the same source of truth every other dial uses — never from STATE.md.
  */
 function autoApproveScope(engagementDir) {
   const { cfg } = config.load(engagementDir);
-  if (cfg.autonomy !== 'yolo') {
+  if (cfg.autonomy !== 'autonomous') {
     return { ok: true, error: null, data: { auto_approved: false, autonomy: cfg.autonomy } };
   }
-  const r = approve(engagementDir, { artifact: 'scope', by: YOLO_PREAUTHORIZED_BY });
+  const r = autoRecord(engagementDir, 'scope');
   if (!r.ok) return r;
-  return { ok: true, error: null, data: { ...r.data, auto_approved: true, autonomy: 'yolo' } };
+  return { ok: true, error: null, data: { ...r.data, auto_approved: r.data.auto_approved, autonomy: 'autonomous' } };
+}
+
+/**
+ * autoApprovePlans(dir) — NPX-05: autonomous mode records the plan
+ * checkpoints (approved_by autonomous-mode) for every UNapproved plan.
+ * semi-autonomous is a NO-OP by design: its plans go through aiApprove
+ * (guardrails + confidence floor), and scope/report stay human. supervised
+ * is a no-op. Mechanical gates untouched: plans that do not exist are not
+ * created; guardrail failures block and surface.
+ */
+function autoApprovePlans(engagementDir) {
+  const { cfg } = config.load(engagementDir);
+  if (cfg.autonomy !== 'autonomous') {
+    return { ok: true, error: null, data: { auto_approved: false, autonomy: cfg.autonomy, stamped: [], blocked: [] } };
+  }
+  const stamped = [];
+  const blocked = [];
+  for (const id of unapprovedPlans(engagementDir)) {
+    const r = autoRecord(engagementDir, `plan:${id}`);
+    if (!r.ok) return r;
+    if (r.data.auto_approved) stamped.push(`plan:${id}`);
+    else blocked.push({ plan: `plan:${id}`, blocked: r.data.blocked });
+  }
+  return { ok: true, error: null, data: { auto_approved: stamped.length > 0, autonomy: 'autonomous', stamped, blocked } };
+}
+
+/**
+ * autoApproveReport(dir) — NPX-05: autonomous mode records the report
+ * checkpoint. The report must EXIST (report.compile ran) and the
+ * guardrails must be clean — report.verify itself is a separate,
+ * untouched mechanical gate at the reporting->delivered boundary.
+ */
+function autoApproveReport(engagementDir) {
+  const { cfg } = config.load(engagementDir);
+  if (cfg.autonomy !== 'autonomous') {
+    return { ok: true, error: null, data: { auto_approved: false, autonomy: cfg.autonomy } };
+  }
+  const r = autoRecord(engagementDir, 'report');
+  if (!r.ok) return r;
+  return { ok: true, error: null, data: { ...r.data, auto_approved: r.data.auto_approved, autonomy: 'autonomous' } };
 }
 
 /* ---- AI-as-approver (v0.6 05-04 / ADR-024) ----
@@ -323,6 +402,7 @@ function aiApprove(engagementDir, { artifact, by, confidence, reasoning, evidenc
 
 module.exports = {
   approve, isApproved, allApproved, approvalGate, autoApproveScope,
-  planIds, unapprovedPlans, approvedPlans, YOLO_PREAUTHORIZED_BY,
+  autoApprovePlans, autoApproveReport, autoRecord,
+  planIds, unapprovedPlans, approvedPlans, YOLO_PREAUTHORIZED_BY, AUTONOMOUS_MODE_BY,
   aiApprove, AI_CONFIDENCE_FLOOR, floorFrom,
 };
