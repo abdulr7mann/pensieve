@@ -336,7 +336,7 @@ function uninstall(HOME, opts = {}) {
   say('');
   say('done. never touched: engagement directories, real skill directories, foreign hooks/settings entries,');
   say(`and the docker image (unless --purge-image). backups${opts.dryRun ? ' (dry run / none)' : ` at ${BK}`}.`);
-  say('reinstall any time: npx @abdulr7mann/pensieve');
+  say('reinstall any time: npx @abdulr7man/pensieve');
 }
 
 module.exports = { uninstall };

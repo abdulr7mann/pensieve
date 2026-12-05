@@ -92,9 +92,9 @@ function parseArgs(argv) {
 }
 
 function help() {
-  console.log(`PENSIEVE ${VERSION} — installer / uninstaller (npx @abdulr7mann/pensieve)
+  console.log(`PENSIEVE ${VERSION} — installer / uninstaller (npx @abdulr7man/pensieve)
 
-Usage: npx @abdulr7mann/pensieve [options]
+Usage: npx @abdulr7man/pensieve [options]
 
 Runtime (interactive picker when omitted; --all = all detected):
   --hermes    Hermes Agent      (full wiring: skills, hooks, config surgery)
@@ -111,11 +111,11 @@ Other:   -u/--uninstall | --legacy-strike | --purge-image | --no-backup
          --dry-run | --home <dir> | -h/--help
 
 Examples:
-  npx @abdulr7mann/pensieve                 # interactive: pick runtime(s)
-  npx @abdulr7mann/pensieve --hermes        # Hermes, global
-  npx @abdulr7mann/pensieve --claude -l     # Claude Code, this project only
-  npx @abdulr7mann/pensieve --all           # everything detected
-  npx @abdulr7mann/pensieve --uninstall     # the inverse of all of it`);
+  npx @abdulr7man/pensieve                 # interactive: pick runtime(s)
+  npx @abdulr7man/pensieve --hermes        # Hermes, global
+  npx @abdulr7man/pensieve --claude -l     # Claude Code, this project only
+  npx @abdulr7man/pensieve --all           # everything detected
+  npx @abdulr7man/pensieve --uninstall     # the inverse of all of it`);
 }
 
 /** Interactive picker — GSD-parity: question, numbered options, multi-select,
@@ -202,7 +202,7 @@ async function main() {
   console.log(`\n  == PENSIEVE ${VERSION} installed (${runtimes.join(', ')}, ${opts.local ? 'local' : 'global'} scope)\n`);
   if (runtimes.includes('hermes')) console.log(`     ${opts.profile ? `hermes -p ${opts.profile}` : 'hermes'}  →  /pensieve-new-engagement`);
   if (runtimes.includes('claude')) console.log('     claude (in an engagement dir)  →  /pensieve-new-engagement');
-  console.log('     to uninstall: npx @abdulr7mann/pensieve --uninstall\n');
+  console.log('     to uninstall: npx @abdulr7man/pensieve --uninstall\n');
 }
 
 module.exports = { main, parseArgs, pickRuntimes, buildRuntimePromptText, parseRuntimeInput, runtimeEntries, VERSION };

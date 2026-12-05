@@ -67,7 +67,7 @@ It runs init, scope, recon, map, plan, test, validate, report, retest, close. It
 The one-liner — it asks which agent(s) you run (Hermes, Claude Code, Codex, OpenCode, Cursor, Gemini, or all detected) and wires each one: skills and `/pensieve-*` commands, the scope-guard and injection-scan hooks, and the config/settings surgery. Self-contained: the SDK and skills are COPIED into `~/.pensieve`, so nothing references the npx cache.
 
 ```bash
-npx @abdulr7mann/pensieve
+npx @abdulr7man/pensieve
 ```
 
 Flags when you do not want the picker: `--hermes --claude --codex --opencode --cursor --gemini`, or `--all` for every runtime detected. Scope with `-g/--global` (default) or `-l/--local` (this project's config only), and `--profile <name>` to install into a specific Hermes profile.
@@ -86,7 +86,7 @@ git clone https://github.com/abdulr7mann/pensieve.git && cd pensieve
 The exact inverse, in the same tool:
 
 ```bash
-npx @abdulr7mann/pensieve --uninstall
+npx @abdulr7man/pensieve --uninstall
 ```
 
 It sweeps both runtimes by default (every Hermes profile plus the Claude Code home), removing the home, skill symlinks, hooks, settings hook entries, and PATH lines. It only deletes what the installer recorded (an `INSTALL-MANIFEST.json` owns the removal list — plus the pre-manifest sweep for older installs): a dev skill you added yourself survives, and foreign hooks and settings entries stay. The registry, configs, and settings are backed up before anything is touched, `--legacy-strike` also clears STRIKE-era leftovers, and `--dry-run` prints every action first. Narrow the sweep with `--claude`, `--hermes`, or `--profile <name>`; `./uninstall.sh` from a clone does the same.
@@ -110,7 +110,7 @@ Markdown wiring is honestly labeled: the thin runtimes get the commands and the 
 
 You need docker, Node.js ≥ 22, python3, and one runtime CLI. The contained `pensieve-toolbox:local` image builds automatically from your `pentest-toolbox:full` base image (`docker/Dockerfile.pensieve-toolbox`; bring your own base or edit the `FROM` line) and is reused on later runs. The installer is idempotent, backs up anything it touches, and puts `pensieve-sdk` on your `PATH` at `~/.pensieve/bin`.
 
-The scope-guard hook only enforces inside an engagement directory, so your normal shells are untouched. Remove the whole install any time with `npx @abdulr7mann/pensieve --uninstall`.
+The scope-guard hook only enforces inside an engagement directory, so your normal shells are untouched. Remove the whole install any time with `npx @abdulr7man/pensieve --uninstall`.
 
 ## The engagement loop
 

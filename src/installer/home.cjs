@@ -41,7 +41,7 @@ function saveManifest(HOME, manifest) {
 
 function newManifest(version) {
   return {
-    package: '@abdulr7mann/pensieve',
+    package: '@abdulr7man/pensieve',
     version,
     installed_at: new Date().toISOString(),
     runtimes: {},
