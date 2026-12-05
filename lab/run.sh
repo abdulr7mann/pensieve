@@ -13,6 +13,13 @@
 #   engagement on a contained pensieve-net, verifies the hash-chained evidence
 #   ledger, and tears the network down. The lab container is left up for reuse.
 #
+# NPX-05 (v1.2) AUTONOMY=autonomous bash lab/run.sh
+#   The same full engagement in WALK-AWAY mode: no explicit approve calls —
+#   the scoped→recon / planned→testing / reporting→delivered boundaries
+#   auto-RECORD the checkpoints (approved_by autonomous-mode) — and the run
+#   FAILS unless every artifact carries that provenance. Default
+#   (supervised) keeps the explicit ADR-023 checkpoints, byte-identical.
+#
 # E2E-01 (real stage order): findings are created during `testing`, AFTER
 #   graph.build has already run at `mapped` with NO findings (hollow graph —
 #   STAGE 9g asserts graph.shortest returns no confirmed path there). The graph
@@ -23,7 +30,8 @@
 #
 # E2E-02 (empty Attack Path guard): STAGE 10 extracts the compiled REPORT.md
 #   "Attack Path" section (awk range from `## ...Attack Path` to the next `## `)
-#   and fails (exit 10) if it carries no F-00x hop row.
+#   and fails (exit 10) if it carries no finding hop row — a legacy F-00x id
+#   or a v0.18 severity-letter id (H-/C-/M-/L-/I-).
 #   MUTATION CHECK (manual — do NOT automate a git-revert inside this test):
 #   to prove the guard fires, temporarily disable the `graph.build(dir)` rebuild
 #   in src/pensieve-sdk/lib/report.cjs compile() (or `git revert 4a676dd`), then
@@ -160,6 +168,16 @@ say "  [2c] set box level (black — unauthenticated lab target, no source/creds
 node "$SDK" scope.set-box black --engagement "$ENG" | tee "$WORK/setbox.json" \
   || { say "err: scope.set-box failed"; cat "$WORK/setbox.json" 2>/dev/null; exit 2; }
 
+# NPX-05 (v1.2): the autonomy dial for the lab. supervised (default) keeps
+# every ADR-023 checkpoint explicit; autonomous turns the whole run into the
+# walk-away proof (approvals recorded by the boundaries, provenance asserted).
+AUTONOMY="${AUTONOMY:-supervised}"
+if [ "$AUTONOMY" = "autonomous" ]; then
+  say "  [2d] set autonomy: autonomous (NPX-05 walk-away mode)"
+  node "$SDK" scope.set-autonomy autonomous --engagement "$ENG" | tee "$WORK/autonomy.json" \
+    || { say "err: scope.set-autonomy failed"; cat "$WORK/autonomy.json"; exit 2; }
+fi
+
 # =====================================================================
 # STAGE 3 — scoped
 # =====================================================================
@@ -168,8 +186,13 @@ node "$SDK" state.set-status --engagement "$ENG" scoped | tee "$WORK/scoped.json
 say "  scoped: $(cat "$WORK/scoped.json")"
 
 # ADR-023: scoped → recon refuses without a recorded scope approval.
-say "\n[3b] approve scope (ADR-023 checkpoint)"
-node "$SDK" approve --engagement "$ENG" --artifact scope --by juice-shop-harness | tee "$WORK/approve-scope.json"
+# NPX-05: autonomous mode does not call approve — the boundary records it.
+if [ "$AUTONOMY" = "autonomous" ]; then
+  say "\n[3b] autonomous mode: the scoped → recon boundary records the scope checkpoint"
+else
+  say "\n[3b] approve scope (ADR-023 checkpoint)"
+  node "$SDK" approve --engagement "$ENG" --artifact scope --by juice-shop-harness | tee "$WORK/approve-scope.json"
+fi
 
 # =====================================================================
 # STAGE 4 — ENV UP
@@ -300,8 +323,13 @@ PLAN_EOF
 say "  plan written"
 
 # Approve the plan (ADR-023: planned → testing requires all plans approved)
-say "\n[9c] approve plan (ADR-023 checkpoint)"
-node "$SDK" approve --engagement "$ENG" --artifact plan:001 --by juice-shop-harness | tee "$WORK/approve-plan.json"
+# NPX-05: autonomous mode lets the boundary stamp it (approved_by autonomous-mode).
+if [ "$AUTONOMY" = "autonomous" ]; then
+  say "\n[9c] autonomous mode: the planned → testing boundary records the plan checkpoint"
+else
+  say "\n[9c] approve plan (ADR-023 checkpoint)"
+  node "$SDK" approve --engagement "$ENG" --artifact plan:001 --by juice-shop-harness | tee "$WORK/approve-plan.json"
+fi
 
 # State ladder (unrolled — E2E-01 requires findings to be created during
 # `testing` and validated during `validating`, between discrete transitions).
@@ -333,6 +361,30 @@ say "  E-1: $E1"
 [ -n "$E1" ] || { say "err: E-1 empty"; cat "$WORK/evpre.json"; exit 7; }
 
 # ---------------------------------------------------------------------
+# STAGE 7b — INDEPENDENT REPLAY through the contained proxy path
+# (REP-02 / findings-standard, 21-01: draft -> validated is refused unless
+# the PoC carries reproduction steps with INLINE [E-id] citations that
+# re-verify against the ledger — the replay is re-executed here, not
+# reused from the first capture.)
+# ---------------------------------------------------------------------
+say "\n[7b] independent replay of the PoC (toolbox -> squid -> juice-shop)"
+{
+  echo "=== REPLAY GET /ftp/ (via egress proxy) ==="
+  docker compose -f "$YML" exec -T toolbox sh -c \
+    'curl -sS --proxy http://egress:3128 "http://juice-shop:3000/ftp/"' 2>&1 | head -c 2000
+  echo ""
+  echo "=== REPLAY GET /ftp/incident-support.kdbx (status) ==="
+  docker compose -f "$YML" exec -T toolbox sh -c \
+    'curl -sS -o /dev/null -w "%{http_code}\n" --proxy http://egress:3128 "http://juice-shop:3000/ftp/incident-support.kdbx"' 2>&1
+} > "$WORK/replay.txt"
+node "$SDK" evidence.put --engagement "$ENG" "$WORK/replay.txt" \
+  --note "independent replay: GET /ftp/ re-executed through the contained egress proxy reproduced the listing; the vault artifact fetches 200" \
+  2>&1 | tee "$WORK/evreplay.json"
+E2="$(python3 -c "import json;print(json.load(open('$WORK/evreplay.json')).get('data',{}).get('id',''))")"
+say "  E-2: $E2"
+[ -n "$E2" ] || { say "err: E-2 empty"; cat "$WORK/evreplay.json"; exit 7; }
+
+# ---------------------------------------------------------------------
 # STAGE 8 (moved) — FINDING F-001 created while state = `testing`
 # ---------------------------------------------------------------------
 say "\n[8] findings.add F-001"
@@ -341,8 +393,13 @@ node "$SDK" findings.add --engagement "$ENG" \
   --cwe "CWE-548" \
   --cvss "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N" \
   --assets "juice-shop" \
-  --evidence "$E1" \
+  --evidence "$E1,$E2" \
   --summary "GET /ftp/ returns a directory listing exposing sensitive artifacts including incident-support.kdbx (password vault), app.js (application source), encrypt.pyc (compiled source), and backup files. This allows unauthenticated attackers to download sensitive files and potentially extract credentials." \
+  --description "The static file route serves /ftp/ with directory indexing enabled and no authentication gate: the listing and every artifact it names is world-readable, so the password vault, application source, and backups are retrievable by any unauthenticated requester." \
+  --poc "From the contained toolbox, request GET /ftp/ through the egress proxy [$E2]|The response is an indexed directory listing naming incident-support.kdbx, app.js, encrypt.pyc, and package-lock.json.bak [$E1]|Fetch a listed artifact unauthenticated: GET /ftp/incident-support.kdbx answers 200 [$E2]" \
+  --impact-demonstrated "Unauthenticated retrieval of the /ftp/ directory listing and the password-vault artifact (indexed listing and 200 responses captured in the evidence ledger)" \
+  --impact-potential "Credential extraction from incident-support.kdbx leading to compromise of every account referenced by the vault" \
+  --remediation "Disable directory indexing on the static route; move /ftp/ artifacts behind an authenticated authorization check; remove backups and secrets from the web root" \
   2>&1 | tee "$WORK/fadd1.json"
 F1="$(python3 -c "import json;print(json.load(open('$WORK/fadd1.json')).get('data',{}).get('id',''))")"
 say "  F-001: $F1"
@@ -393,9 +450,9 @@ say "  REPORT.md Attack Path OK (names incident-support.kdbx + /ftp/)"
 # this section renders the "_No confirmed path..._" placeholder with no F- row,
 # and this assertion fails — proving the guard fires.
 AP_SECTION="$(awk '/^##[[:space:]].*[Aa]ttack [Pp]ath/{f=1;next} f&&/^## /{f=0} f' "$REPORT_MD")"
-printf '%s' "$AP_SECTION" | grep -Eq 'F-[0-9]{3}' \
-  || { say "err: REPORT.md Attack Path section is empty (no F-00x hop row) — graph rebuild at compile failed / path is hollow"; printf '%s\n' "$AP_SECTION"; exit 10; }
-say "  ✓ Attack Path section carries a finding hop row (F-00x) — E2E-02 guard passed"
+printf '%s' "$AP_SECTION" | grep -Eq '(F-[0-9]{3}|[HCMLI]-[0-9]+)' \
+  || { say "err: REPORT.md Attack Path section is empty (no finding hop row) — graph rebuild at compile failed / path is hollow"; printf '%s\n' "$AP_SECTION"; exit 10; }
+say "  ✓ Attack Path section carries a finding hop row (F-00x legacy or v0.18 severity-letter id) — E2E-02 guard passed"
 
 # =====================================================================
 # STAGE 10b — REPORTER LANE + APPROVAL + DELIVERED (ADR-023)
@@ -411,10 +468,32 @@ print("placeholders.filled")
 PY
 node "$SDK" report.verify --engagement "$ENG" 2>&1 | tee "$WORK/verify.json" \
   && say "  report.verify ✓" || say "  report.verify ✗: $(head -1 "$WORK/verify.json")"
-node "$SDK" approve --engagement "$ENG" --artifact report --by juice-shop-harness 2>&1 | tee "$WORK/approve-report.json"
+if [ "$AUTONOMY" = "autonomous" ]; then
+  say "  autonomous mode: the reporting → delivered boundary records the report checkpoint"
+else
+  node "$SDK" approve --engagement "$ENG" --artifact report --by juice-shop-harness 2>&1 | tee "$WORK/approve-report.json"
+fi
 OUT="$(node "$SDK" state.set-status --engagement "$ENG" delivered 2>&1)"
 RC=$?
 if [ $RC -eq 0 ]; then say "  → delivered ✓"; else say "  → delivered ✗ (rc=$RC): $(echo "$OUT" | head -1)"; fi
+
+# NPX-05 (v1.2): walk-away provenance — in autonomous mode every checkpoint
+# must carry approved_by: autonomous-mode, recorded by the boundaries (never
+# by an explicit approve call). A missing/wrong provenance fails the run.
+if [ "$AUTONOMY" = "autonomous" ]; then
+  say "\n[10c] autonomous provenance check (NPX-05)"
+  PROOF_FAIL=0
+  for f in SCOPE.md plans/PLAN-001.md report/REPORT.md; do
+    BY=$(awk -F': ' '/^approved_by:/{print $2; exit}' "$ENG/$f" 2>/dev/null | tr -d '"')
+    if [ "$BY" = "autonomous-mode" ]; then
+      say "  $f: approved_by autonomous-mode ✓"
+    else
+      say "  ✗ $f carries '${BY:-nothing}' (expected autonomous-mode)"
+      PROOF_FAIL=1
+    fi
+  done
+  [ $PROOF_FAIL -eq 0 ] && say "  zero explicit approve invocations — full walk-away proven" || exit 10
+fi
 
 # =====================================================================
 # STAGE 11 — VENDOR FIX (juice-shop is a static lab; no fix possible)

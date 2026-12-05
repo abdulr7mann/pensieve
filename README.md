@@ -5,9 +5,9 @@
 # PENSIEVE
 
 [![CI](https://github.com/abdulr7mann/pensieve/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulr7mann/pensieve/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@abdulr7man/pensieve)](https://www.npmjs.com/package/@abdulr7man/pensieve)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-informational)
-![Status](https://img.shields.io/badge/release-v1.0.0-blueviolet)
 [![X](https://img.shields.io/badge/follow-%40abdulr7man-black?logo=x)](https://x.com/abdulr7mann)
 
 AI agents run penetration tests. PENSIEVE keeps them in scope and makes them prove what they claim. Built for security engineers who want the AI help without the hallucinated findings.
@@ -16,7 +16,7 @@ AI agents run penetration tests. PENSIEVE keeps them in scope and makes them pro
 
 - The testing toolbox runs on an isolated Docker network. The egress proxy's allowlist comes from your written scope, so out-of-scope action can't happen, and a fail-closed runtime hook refuses out-of-scope commands as a second layer.
 - A finding stays `draft` until a *different* agent replays its PoC. The report gate drops anything unvalidated.
-- Scope verdicts, CVSS math, evidence hashing, and state transitions all live in `pensieve-sdk`, a zero-dependency Node core with 942 tests. The AI proposes; the SDK decides.
+- Scope verdicts, CVSS math, evidence hashing, and state transitions all live in `pensieve-sdk`, a zero-dependency Node core with 981 tests. The AI proposes; the SDK decides.
 - Run engagements against your client's scenario workbook (xlsx). Every row comes back with a verdict, evidence figure, and POC, exported byte-exact.
 - Scope, plans, and report each end at a gate you approve. The state machine refuses to skip one.
 - All engagement state lives on disk. Any run resumes from where it stopped, even after a cold start.
@@ -58,6 +58,10 @@ interview asks for the autonomy level, and it is a real dial, not prose:
 
 ```bash
 bash lab/run.sh     # full engagement vs OWASP Juice Shop — contained, then torn down
+AUTONOMY=autonomous bash lab/run.sh   # the SAME engagement, full walk-away: the state
+                                      # machine auto-records every checkpoint
+                                      # (approved_by: autonomous-mode) and the run
+                                      # fails unless the provenance is on the artifacts
 ```
 
 It runs init, scope, recon, map, plan, test, validate, report, retest, close. It finds a real unauthenticated flaw (`/ftp/` exposes a password vault and backups), writes a report, verifies the hash-chained evidence ledger, then removes the network. The annotated walkthrough is [`lab/CASE-STUDY.md`](lab/CASE-STUDY.md).
