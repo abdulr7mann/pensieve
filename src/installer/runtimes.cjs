@@ -25,6 +25,24 @@ function which(bin) {
 function rmLink(p) { if (fs.existsSync(p) || fs.lstatSync(p).isLink?.() || isLink(p)) fs.rmSync(p, { force: true }); }
 function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } }
 
+/**
+ * copyHookIfChanged (v1.2.6): hooks are content-APPROVED by the runtime
+ * (Hermes pins the script's mtime at consent). Reinstalling used to rewrite
+ * identical hook files → mtime drift → "modified since approval" warnings and
+ * a re-consent dance on every install. Now: identical bytes ⇒ the file (and
+ * its mtime/approval) is kept untouched; only real changes rewrite.
+ */
+function copyHookIfChanged(src, dst) {
+  if (fs.existsSync(dst)) {
+    try {
+      if (fs.readFileSync(src).equals(fs.readFileSync(dst))) return false;
+    } catch { /* fall through to rewrite */ }
+  }
+  fs.copyFileSync(src, dst);
+  fs.chmodSync(dst, 0o755);
+  return true;
+}
+
 // ---------------------------------------------------------------- hermes ---
 function wireHermes(HOME, { base, profile, skillsDir, manifest, log }) {
   const hermesBase = base || path.join(HOME, '.hermes');
@@ -56,14 +74,15 @@ function wireHermes(HOME, { base, profile, skillsDir, manifest, log }) {
   }
   if (log) log(`skill -> ${linkPensieve} (symlink); ${n} command skills -> ${sd}`);
 
-  // hooks: the guard pair
+  // hooks: the guard pair (v1.2.6: unchanged files are KEPT — mtime and the
+  // runtime's content approval survive reinstalls)
   const hooksDir = path.join(profileHome, 'hooks');
   fs.mkdirSync(hooksDir, { recursive: true });
   for (const h of ['scope-guard.py', 'injection-scan.py']) {
     const dst = path.join(hooksDir, h);
-    fs.copyFileSync(path.join(ROOT, 'runtimes', 'hermes', 'hooks', h), dst);
-    fs.chmodSync(dst, 0o755);
+    const changed = copyHookIfChanged(path.join(ROOT, 'runtimes', 'hermes', 'hooks', h), dst);
     record(manifest, dst);
+    if (!changed && log) log(`hook ${h} unchanged — kept (approval preserved)`);
   }
 
   // config.yaml surgery — the install.sh four cases, ported
@@ -167,13 +186,15 @@ function wireClaude(HOME, { skillsDir, manifest, log }) {
   if (log) log(`commands (${nCmd}) + reference -> ${CT} (symlink)`);
 
   // hooks + settings.json surgery (native JSON; idempotent; backup)
+  // (v1.2.6: unchanged hook files are KEPT — Claude's hook approvals and
+  // mtimes survive reinstalls exactly like Hermes's)
   const hooksDir = path.join(claudeHome, 'hooks');
   fs.mkdirSync(hooksDir, { recursive: true });
   for (const h of ['scope-guard.py', 'injection-scan.py']) {
     const dst = path.join(hooksDir, h);
-    fs.copyFileSync(path.join(ROOT, 'runtimes', 'hermes', 'hooks', h), dst);
-    fs.chmodSync(dst, 0o755);
+    const changed = copyHookIfChanged(path.join(ROOT, 'runtimes', 'hermes', 'hooks', h), dst);
     record(manifest, dst);
+    if (!changed && log) log(`hook ${h} unchanged — kept (approval preserved)`);
   }
   const settingsPath = path.join(claudeHome, 'settings.json');
   if (!fs.existsSync(settingsPath)) fs.writeFileSync(settingsPath, '{}\n');
@@ -273,4 +294,4 @@ function stamp() {
   return new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15).replace(/(\d{8})(\d{6})/, '$1-$2');
 }
 
-module.exports = { which, wireHermes, wireClaude, wireThin, THIN };
+module.exports = { which, wireHermes, wireClaude, wireThin, THIN, copyHookIfChanged };

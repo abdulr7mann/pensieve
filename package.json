@@ -1,6 +1,6 @@
 {
   "name": "@abdulr7man/pensieve",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "AI agents run penetration tests. PENSIEVE keeps them in scope and makes them prove what they claim.",
   "license": "AGPL-3.0-only",
   "repository": {
