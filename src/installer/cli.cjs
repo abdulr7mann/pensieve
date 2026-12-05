@@ -275,6 +275,7 @@ async function main() {
 
   home.toolbox(HOME, (m) => console.log('  ' + m));
   const shared = home.buildSharedHome(HOME, { version: VERSION, log: (m) => console.log('  ✔ ' + m) });
+  home.ensureSdkPath(HOME, (m) => console.log('  ✔ ' + m));
   const manifest = home.newManifest(VERSION);
 
   const results = [];

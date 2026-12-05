@@ -93,6 +93,40 @@ function toolbox(HOME, log) {
 }
 
 /**
+ * ensureSdkPath (v1.2.7): put ~/.pensieve/bin on the user's PATH for NEW
+ * shells. Found live: a fresh agent session opened with "pensieve-sdk isn't
+ * on PATH" and had to hunt for the CLI — the uninstaller has ALWAYS known
+ * how to strip this line (uninstall.cjs stripRc), the installer just never
+ * wrote it. Idempotent: an rc file already carrying a .pensieve/bin PATH
+ * line is left untouched. First existing rc wins (.zshrc > .bashrc >
+ * .profile); with none present, a minimal .zshrc is created.
+ */
+function ensureSdkPath(HOME, log) {
+  const block = [
+    '# PENSIEVE: contained pentest framework (npx @abdulr7man/pensieve)',
+    'export PATH="$HOME/.pensieve/bin:$PATH"',
+    '',
+  ].join('\n');
+  for (const rc of ['.zshrc', '.bashrc', '.profile']) {
+    const p = path.join(HOME, rc);
+    if (!fs.existsSync(p)) continue;
+    const has = fs.readFileSync(p, 'utf8').split('\n')
+      .some((l) => l.includes('PATH=') && l.includes('.pensieve/bin'));
+    if (has) {
+      if (log) log(`${rc} already carries the pensieve PATH — no change`);
+      return { file: p, added: false };
+    }
+    fs.appendFileSync(p, '\n' + block);
+    if (log) log(`pensieve-sdk on PATH via ${rc} (takes effect in new shells)`);
+    return { file: p, added: true };
+  }
+  const p = path.join(HOME, '.zshrc');
+  fs.writeFileSync(p, block);
+  if (log) log('pensieve-sdk on PATH via a new .zshrc (takes effect in new shells)');
+  return { file: p, added: true };
+}
+
+/**
  * The shared home: SDK COPY (self-contained), skills real copies, registry
  * restored from the newest uninstall backup when this is a FRESH home.
  * Returns { home, sdkBin } for the wiring engines.
@@ -183,5 +217,5 @@ function buildSharedHome(HOME, { version, log }) {
 
 module.exports = {
   ROOT, pensieveHome, manifestFile, loadManifest, saveManifest,
-  newManifest, record, copyDir, preflight, toolbox, buildSharedHome,
+  newManifest, record, copyDir, preflight, toolbox, buildSharedHome, ensureSdkPath,
 };
