@@ -15,6 +15,45 @@ const path = require('node:path');
 const os = require('node:os');
 const { buildSharedHome } = require('../../src/installer/home.cjs');
 
+test('COLL-T2 the registry is RESTORED from the newest uninstall backup on a fresh home, never overwritten', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pensieve-registry-'));
+  try {
+    const regFile = path.join(home, '.pensieve', 'engagements.json');
+    const backupName = path.resolve(regFile).replace(/^\/+/, '').replace(/\//g, '__');
+    const backupsRoot = path.join(home, '.local', 'share', 'pensieve-backups');
+    // An old backup and a NEWER one — the newest must win (old gets a past
+    // mtime; the newer one keeps its just-written current mtime).
+    fs.mkdirSync(path.join(backupsRoot, '20260101-000000-1'), { recursive: true });
+    fs.writeFileSync(path.join(backupsRoot, '20260101-000000-1', backupName), '{"old":true}');
+    fs.utimesSync(path.join(backupsRoot, '20260101-000000-1', backupName), new Date('2026-01-01'), new Date('2026-01-01'));
+    fs.mkdirSync(path.join(backupsRoot, '20260102-000000-2'), { recursive: true });
+    fs.writeFileSync(path.join(backupsRoot, '20260102-000000-2', backupName), '{"new":true}');
+
+    buildSharedHome(home, { version: 'test', log: () => {} });
+    assert.strictEqual(fs.readFileSync(regFile, 'utf8'), '{"new":true}',
+      'the newest backup registry was restored');
+
+    // A pre-existing registry is never touched.
+    fs.writeFileSync(regFile, '{"live":true}');
+    buildSharedHome(home, { version: 'test', log: () => {} });
+    assert.strictEqual(fs.readFileSync(regFile, 'utf8'), '{"live":true}',
+      'the live registry was left alone');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('COLL-T3 no backup + fresh home: no registry is invented, nothing crashes', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pensieve-nobackup-'));
+  try {
+    buildSharedHome(home, { version: 'test', log: () => {} });
+    assert.ok(!fs.existsSync(path.join(home, '.pensieve', 'engagements.json')),
+      'no registry was fabricated');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('COLL-T1 the launcher shim REPLACES a pre-existing bin symlink, target untouched', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pensieve-collision-'));
   try {

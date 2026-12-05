@@ -94,11 +94,34 @@ function toolbox(HOME, log) {
 
 /**
  * The shared home: SDK COPY (self-contained), skills real copies, registry
- * preserved. Returns { home, sdkBin } for the wiring engines.
+ * restored from the newest uninstall backup when this is a FRESH home.
+ * Returns { home, sdkBin } for the wiring engines.
  */
 function buildSharedHome(HOME, { version, log }) {
   const home = pensieveHome(HOME);
   fs.mkdirSync(home, { recursive: true });
+
+  // REGISTRY RESTORE (v1.2.4): uninstall removes ~/.pensieve (backing the
+  // registry up first under ~/.local/share/pensieve-backups/). A reinstall
+  // must not silently lose the engagement records: when this is a FRESH home
+  // (no engagements.json) and an uninstall backup exists, restore the newest
+  // one. A pre-existing registry is NEVER touched.
+  const regFile = path.join(home, 'engagements.json');
+  if (!fs.existsSync(regFile)) {
+    const backupsRoot = path.join(HOME, '.local', 'share', 'pensieve-backups');
+    const backupName = path.resolve(regFile).replace(/^\/+/, '').replace(/\//g, '__');
+    if (fs.existsSync(backupsRoot)) {
+      const candidates = fs.readdirSync(backupsRoot)
+        .map((d) => path.join(backupsRoot, d, backupName))
+        .filter((p) => fs.existsSync(p))
+        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+      if (candidates.length) {
+        fs.copyFileSync(candidates[0], regFile);
+        fs.chmodSync(regFile, 0o600);
+        if (log) log(`engagement registry restored from ${path.dirname(candidates[0])}`);
+      }
+    }
+  }
 
   // SDK: COPY, never symlink (NPX-01: the npx cache is not a stable home)
   const sdkDst = path.join(home, 'sdk');
