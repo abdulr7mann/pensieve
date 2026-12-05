@@ -10,7 +10,7 @@ step() { echo; echo "=== $1 ==="; }
 step "1. npm pack (as publish would)"
 cd "$REPO"
 npm pack --silent > /dev/null
-TGZ="$REPO/abdulr7man-pensieve-1.2.2.tgz"
+TGZ="$REPO/abdulr7man-pensieve-1.2.3.tgz"
 ls -la "$TGZ"
 
 step "2. tarball install into an isolated prefix (npx simulation)"

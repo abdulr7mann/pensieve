@@ -112,6 +112,12 @@ function buildSharedHome(HOME, { version, log }) {
   const binDir = path.join(home, 'bin');
   fs.mkdirSync(binDir, { recursive: true });
   const sdkBin = path.join(binDir, 'pensieve-sdk');
+  // COLLISION FIX (v1.2.3): a pre-existing ~/.pensieve from the .sh installer
+  // symlinks bin/pensieve-sdk INTO a repo checkout — writeFileSync would
+  // FOLLOW that link and overwrite the repo's SDK bin with this shim (found
+  // live on the owner's machine). Remove the path FIRST: the shim REPLACES
+  // whatever is there (symlink or file), never writes through it.
+  fs.rmSync(sdkBin, { force: true, recursive: true });
   fs.writeFileSync(sdkBin,
     '#!/usr/bin/env node\n'
     + "// PENSIEVE launcher — delegates to the self-contained copy at ~/.pensieve/sdk\n"
@@ -119,7 +125,10 @@ function buildSharedHome(HOME, { version, log }) {
   fs.chmodSync(sdkBin, 0o755);
   const smoke = spawnSync(process.execPath, [sdkBin, 'help'], { encoding: 'utf8' });
   if (smoke.status !== 0) {
-    throw new Error('pensieve-sdk smoke test failed after copy — the copied SDK is not runnable');
+    throw new Error(
+      'pensieve-sdk smoke test failed after copy — the copied SDK is not runnable'
+      + (smoke.stderr ? `: ${String(smoke.stderr).split('\n')[0]}` : ` (exit ${smoke.status})`)
+    );
   }
   if (log) log(`pensieve-sdk -> ${sdkBin} (self-contained copy, smoke OK)`);
 
